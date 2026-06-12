@@ -1,6 +1,7 @@
 import pytest
 import respx
 from httpx import Response
+
 from app.clients.real import RealClient
 
 
@@ -14,7 +15,9 @@ def client(monkeypatch):
 
 
 def _iam():
-    respx.post("https://iam.test/v3/auth/tokens").mock(return_value=Response(201, headers={"X-Subject-Token":"T"}))
+    respx.post("https://iam.test/v3/auth/tokens").mock(
+        return_value=Response(201, headers={"X-Subject-Token": "T"}),
+    )
 
 
 @pytest.mark.asyncio

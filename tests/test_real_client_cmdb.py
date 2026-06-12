@@ -1,6 +1,7 @@
 import pytest
 import respx
 from httpx import Response
+
 from app.clients.real import RealClient
 
 
@@ -24,7 +25,14 @@ def _iam():
 async def test_get_business_list(client):
     _iam()
     respx.get("https://apm.test/v1/apm2/openapi/cmdb/business/get-business-list").mock(
-        return_value=Response(200, json={"business_list": [{"business_id": 18, "business_name": "Domestic_IT_innovation"}]})
+        return_value=Response(
+            200,
+            json={
+                "business_list": [
+                    {"business_id": 18, "business_name": "Domestic_IT_innovation"},
+                ],
+            },
+        ),
     )
     r = await client.get_business_list()
     assert r["business_list"][0]["business_id"] == 18
