@@ -1,0 +1,20 @@
+# 信创 CCE 一般用 ELB Ingress Controller。这里给 nginx-ingress 写法，按实际控制器调整 class。
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: apm-dashboard
+  namespace: apm-dashboard
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffer-size: "16k"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: apm-dashboard.dljy.sn.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: apm-dashboard
+                port: { name: http }

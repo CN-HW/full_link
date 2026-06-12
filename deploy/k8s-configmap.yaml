@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: apm-dashboard-config
+  namespace: apm-dashboard
+data:
+  APM_MODE: "auto"
+  APM_REGION: "sn-region-1"
+  APM_BUSINESS_ID: "18"
+  IAM_ENDPOINT: "https://iam.myhuaweicloud.com"
+  APM_ENDPOINT_OVERRIDE: ""
+  CACHE_TTL_DEFAULT: "30"
+  CACHE_TTL_ALARM: "5"
+  PLUGIN_ENABLED: "ftp_probe,nacos_probe,ssl_probe"
+  FIXTURES_DIR: "/app/fixtures"
+  FRONTEND_DIR: "/app/frontend"
