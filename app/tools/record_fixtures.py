@@ -12,7 +12,6 @@ from typing import Any
 from app.clients.real import RealClient
 from app.config import settings
 
-
 PATTERNS = [
     (re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b'), '10.0.0.x'),
     (re.compile(r'MII[A-Za-z0-9+/=\-_]{40,}'), 'DEMO_TOKEN'),
