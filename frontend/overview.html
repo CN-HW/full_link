@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920" />
+<title>全链路监控调度中心 · 国家电网</title>
+<link rel="stylesheet" href="tokens.css" />
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<style>
+/* ============================================================
+   overview.html — 大屏轮播页
+   设计：工业级 Editorial 电力监控台
+   尺寸假设：1920×1080，比例自适应到 1366+
+   ============================================================ */
+
+/* —— 背景：电网格栅意象 + 报纸暖色叠加 —— */
+body {
+  min-height: 100vh;
+  background:
+    /* 极淡的电网格栅 */
+    linear-gradient(var(--rule-hair) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, var(--rule-hair) 1px, transparent 1px) 0 0 / 48px 48px,
+    /* 暖色徐徐 */
+    radial-gradient(1200px 600px at 80% 20%, var(--paper-2) 0%, transparent 60%),
+    var(--paper);
+  background-attachment: fixed;
+  overflow-x: hidden;
+}
+
+/* ============================================================
+   报头：80px
+   左侧 logo+ 标题 | 中间 副标题 | 右侧 时间 + 状态
+   ============================================================ */
+.masthead {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: stretch;
+  background: var(--paper);
+  border-bottom: var(--border-strong);
+  position: relative;
+  z-index: 10;
+}
+
+.masthead__brand {
+  display: flex; align-items: center; gap: var(--s-5);
+  padding: var(--s-5) var(--s-7);
+  border-right: var(--border-strong);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.masthead__logo {
+  width: 56px; height: 56px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--paper);
+  color: var(--ink);
+  border: 3px double var(--paper);
+}
+
+.masthead__title {
+  font: 900 var(--t-h1)/1.0 var(--font-display);
+  letter-spacing: .04em;
+}
+
+.masthead__subtitle {
+  font: 400 var(--t-cap)/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: .15em;
+  color: var(--paper-2);
+  margin-top: 4px;
+}
+
+.masthead__center {
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 0 var(--s-7);
+  border-right: var(--border-thin);
+}
+
+.masthead__eyebrow {
+  font: italic 400 14px/1.3 var(--font-serif-en);
+  color: var(--ink-3);
+  letter-spacing: .04em;
+}
+
+.masthead__h1 {
+  font: 900 var(--t-display)/1.05 var(--font-display);
+  letter-spacing: .02em;
+  color: var(--ink);
+}
+
+.masthead__h1 em {
+  font-style: italic;
+  font-family: var(--font-serif-en);
+  font-weight: 600;
+  color: var(--signal-green);
+  margin-right: 6px;
+}
+
+.masthead__right {
+  display: grid; grid-template-rows: auto 1fr auto;
+  padding: var(--s-3) var(--s-7);
+  min-width: 320px;
+}
+
+.masthead__date {
+  font: 400 var(--t-cap)/1 var(--font-mono);
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: .15em;
+  text-align: right;
+}
+
+.masthead__clock {
+  font: 500 56px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  text-align: right;
+  margin-top: 4px;
+}
+
+.masthead__status {
+  display: flex; align-items: center; justify-content: flex-end;
+  gap: var(--s-4);
+  font: 500 var(--t-cap)/1 var(--font-mono);
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+
+/* ============================================================
+   状态横带：40px
+   ============================================================ */
+.statusbar {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto auto;
+  align-items: center;
+  gap: var(--s-5);
+  padding: var(--s-3) var(--s-7);
+  background: var(--paper-3);
+  border-bottom: var(--border-thin);
+  font: 500 var(--t-cap)/1 var(--font-mono);
+  color: var(--ink-2);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+
+.statusbar__page {
+  display: flex; align-items: center; gap: var(--s-2);
+}
+
+.statusbar__page-num {
+  font: 700 16px/1 var(--font-mono);
+  color: var(--ink);
+}
+
+.statusbar__page-dots { display: flex; gap: 4px; }
+.statusbar__page-dot { width: 22px; height: 3px; background: var(--rule-2); }
+.statusbar__page-dot.active { background: var(--ink); }
+
+.statusbar__caption {
+  font: italic 400 13px/1 var(--font-serif-en);
+  text-transform: none; letter-spacing: 0;
+  color: var(--ink-3);
+}
+
+.statusbar__meta {
+  display: flex; align-items: center; gap: 6px;
+}
+
+/* ============================================================
+   主容器 + 画面切换
+   ============================================================ */
+.stage {
+  position: relative;
+  min-height: calc(100vh - 80px - 40px - 80px);
+  padding: var(--s-6) var(--s-7);
+}
+
+.scene {
+  position: absolute; inset: var(--s-6) var(--s-7);
+  opacity: 0; pointer-events: none;
+  transition: opacity .8s ease;
+}
+.scene.active { opacity: 1; pointer-events: auto; }
+
+/* ============================================================
+   场景 ① 全局拓扑健康总览
+   ============================================================ */
+.scene1 {
+  display: grid;
+  grid-template-columns: 320px 1fr 360px;
+  gap: var(--s-6);
+  height: 100%;
+}
+
+/* —— 左侧 KPI 板 —— */
+.kpi-panel {
+  display: flex; flex-direction: column;
+  border: var(--border-strong);
+  background: var(--paper);
+}
+
+.kpi-panel__header {
+  padding: var(--s-3) var(--s-4);
+  border-bottom: var(--border-strong);
+  background: var(--ink);
+  color: var(--paper);
+}
+.kpi-panel__header h2 {
+  font: 700 var(--t-h2)/1.1 var(--font-display);
+  letter-spacing: .04em;
+}
+.kpi-panel__header .upper {
+  font: 400 var(--t-micro)/1.2 var(--font-mono);
+  color: var(--paper-2);
+  margin-top: 2px;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  flex: 1;
+}
+
+.kpi-cell {
+  padding: var(--s-4) var(--s-5);
+  border-bottom: 1px solid var(--rule-hair);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: var(--s-3);
+  position: relative;
+}
+.kpi-cell:last-child { border-bottom: none; }
+.kpi-cell::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0;
+  width: 3px; background: transparent;
+}
+.kpi-cell.is-alert::before { background: var(--signal-red); }
+.kpi-cell.is-ok::before    { background: var(--signal-green); }
+.kpi-cell.is-warn::before  { background: var(--signal-amber); }
+
+.kpi-cell__label {
+  font: 500 var(--t-cap)/1 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: var(--ink-3);
+  margin-bottom: 4px;
+}
+
+.kpi-cell__number {
+  font: 500 var(--t-mega)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+
+.kpi-cell__unit {
+  font: 400 var(--t-h3)/1 var(--font-mono);
+  color: var(--ink-mute);
+  margin-left: 4px;
+}
+
+.kpi-cell__delta {
+  font: 500 var(--t-cap)/1 var(--font-mono);
+  white-space: nowrap;
+  margin-bottom: 4px;
+}
+.kpi-cell__delta.up   { color: var(--signal-red); }
+.kpi-cell__delta.down { color: var(--signal-green); }
+.kpi-cell__delta::before { content: '▲ '; }
+.kpi-cell__delta.down::before { content: '▼ '; }
+
+/* —— 中央拓扑面板 —— */
+.topology-panel {
+  border: var(--border-strong);
+  background: var(--paper);
+  display: flex; flex-direction: column;
+  position: relative;
+}
+
+.topology-panel__header {
+  padding: var(--s-3) var(--s-5);
+  border-bottom: var(--border-strong);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.topology-panel__header h2 {
+  font: 700 var(--t-h2)/1.1 var(--font-display);
+  letter-spacing: .04em;
+}
+.topology-panel__legend {
+  display: flex; gap: var(--s-4); font-size: var(--t-cap);
+  color: var(--ink-3); font-family: var(--font-mono);
+  text-transform: uppercase; letter-spacing: .1em;
+}
+.topology-panel__legend span { display: inline-flex; align-items: center; gap: 4px; }
+
+.topology-canvas {
+  flex: 1;
+  position: relative;
+  background:
+    radial-gradient(circle at center, var(--paper) 0%, var(--paper-2) 100%);
+}
+
+.topology-canvas__watermark {
+  position: absolute; right: var(--s-4); bottom: var(--s-4);
+  font: italic 400 12px/1 var(--font-serif-en);
+  color: var(--ink-mute);
+  letter-spacing: .04em;
+}
+
+/* —— 右侧 Top 列表 —— */
+.side-panel {
+  display: grid;
+  grid-template-rows: 1fr 1fr 1fr;
+  gap: var(--s-4);
+}
+
+.list-card {
+  border: var(--border-strong);
+  background: var(--paper);
+  display: flex; flex-direction: column;
+}
+
+.list-card__header {
+  padding: var(--s-3) var(--s-4);
+  border-bottom: var(--border-strong);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.list-card__header h3 {
+  font: 700 var(--t-h3)/1.1 var(--font-display);
+}
+.list-card__header .badge { font-size: 10px; }
+
+.list-card__body {
+  flex: 1;
+  overflow: hidden;
+  font-family: var(--font-mono);
+}
+
+.list-row {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--rule-hair);
+  font-size: var(--t-cap);
+}
+.list-row:nth-child(odd) { background: var(--paper-2); }
+
+.list-row__rank {
+  font: 500 var(--t-h3)/1 var(--font-mono);
+  color: var(--ink-mute);
+}
+.list-row__name {
+  font: 500 13px/1.3 var(--font-mono);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-row__name small {
+  display: block;
+  font-size: 10px; color: var(--ink-mute);
+  margin-top: 2px;
+  letter-spacing: .04em;
+}
+.list-row__value {
+  font: 500 14px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  text-align: right;
+}
+.list-row__value small { display: block; font-size: 9px; color: var(--ink-mute); margin-top:2px; letter-spacing:.04em;}
+
+/* 告警卡片特别样式 */
+.list-card--alarm .list-row { display: grid; grid-template-columns: 8px 1fr auto; }
+.list-card--alarm .list-row > .dot { margin-top: 4px; align-self: start; }
+
+/* ============================================================
+   场景 ② 交易链路动效
+   ============================================================ */
+.scene2 {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--s-5);
+  height: 100%;
+}
+
+.scene2__caption {
+  border-top: var(--border-strong);
+  border-bottom: var(--border-strong);
+  padding: var(--s-4) var(--s-6);
+  background: var(--paper);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--s-5);
+}
+.scene2__caption-eyebrow {
+  font: italic 400 16px/1 var(--font-serif-en);
+  color: var(--ink-3);
+}
+.scene2__caption-title {
+  font: 700 var(--t-h1)/1 var(--font-display);
+}
+.scene2__caption-meta {
+  font: 500 var(--t-cap)/1.5 var(--font-mono);
+  color: var(--ink-3);
+  text-align: right;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+}
+
+.tracks {
+  display: grid;
+  grid-template-rows: 1fr 1fr 1fr;
+  gap: var(--s-5);
+}
+
+.track {
+  border: var(--border-strong);
+  background: var(--paper);
+  padding: var(--s-4) var(--s-5);
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: var(--s-5);
+  align-items: center;
+}
+
+.track__entry {
+  border-right: var(--border-thin);
+  padding-right: var(--s-5);
+}
+.track__entry-method {
+  display: inline-block;
+  font: 700 var(--t-cap)/1 var(--font-mono);
+  padding: 3px 8px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.track__entry-url {
+  font: 500 var(--t-h3)/1.3 var(--font-mono);
+  margin-top: var(--s-2);
+  color: var(--ink);
+  word-break: break-all;
+}
+.track__entry-meta {
+  font: 400 var(--t-cap)/1.4 var(--font-mono);
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  margin-top: var(--s-2);
+}
+.track__entry-meta strong { color: var(--ink); font-weight: 500; }
+
+.track__pipeline {
+  position: relative;
+  height: 120px;
+}
+
+/* span 节点 */
+.span-node {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center;
+  z-index: 2;
+  transition: opacity .4s;
+}
+.span-node__box {
+  min-width: 64px;
+  padding: 6px 10px;
+  background: var(--paper);
+  border: 2px solid var(--rule);
+  font: 500 var(--t-cap)/1.1 var(--font-mono);
+  text-align: center;
+  position: relative;
+}
+.span-node__box::before {
+  content: ''; position: absolute; inset: 3px;
+  border: 1px solid var(--rule-hair);
+  pointer-events: none;
+}
+.span-node--slow .span-node__box { border-color: var(--signal-red); background: var(--signal-red-bg); color: var(--signal-red-ink); }
+.span-node--ok   .span-node__box { border-color: var(--signal-green); }
+
+.span-node__lat {
+  margin-top: var(--s-2);
+  font: 500 var(--t-cap)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.span-node__lat.slow { color: var(--signal-red); font-weight: 700; }
+
+/* 连线（dotted-rule） */
+.span-rail {
+  position: absolute;
+  top: 50%; left: 0; right: 0;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--rule) 0 6px, transparent 6px 10px);
+  transform: translateY(-1px);
+}
+
+/* 光标点（移动指示当前 span 进度） */
+.span-cursor {
+  position: absolute;
+  top: 50%;
+  width: 12px; height: 12px;
+  background: var(--signal-green);
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 3px var(--signal-green), 0 0 20px var(--signal-green);
+  z-index: 3;
+  transition: left .15s linear;
+}
+
+/* ============================================================
+   场景 ③ 故障复盘指引
+   ============================================================ */
+.scene3 {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: var(--s-6);
+  height: 100%;
+}
+
+.alarm-table {
+  border: var(--border-strong);
+  background: var(--paper);
+  display: flex; flex-direction: column;
+}
+
+.alarm-table__header {
+  padding: var(--s-3) var(--s-5);
+  border-bottom: var(--border-strong);
+  background: var(--ink);
+  color: var(--paper);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.alarm-table__header h2 {
+  font: 700 var(--t-h2)/1 var(--font-display);
+  letter-spacing: .04em;
+}
+
+.alarm-table__body {
+  flex: 1; overflow: hidden;
+}
+.alarm-row {
+  display: grid;
+  grid-template-columns: 16px 100px 1fr 1fr 80px;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-5);
+  border-bottom: 1px solid var(--rule-hair);
+  font-family: var(--font-mono);
+  font-size: var(--t-cap);
+}
+.alarm-row__sev {
+  font: 700 10px/1 var(--font-mono);
+  text-transform: uppercase;
+  padding: 2px 6px;
+  text-align: center;
+  letter-spacing: .08em;
+}
+.alarm-row__sev.crit { background: var(--signal-red);   color: var(--paper); }
+.alarm-row__sev.warn { background: var(--signal-amber); color: var(--paper); }
+.alarm-row__sev.info { background: var(--signal-steel); color: var(--paper); }
+.alarm-row__svc { font-weight: 500; color: var(--ink); }
+.alarm-row__svc small { display: block; font-size: 9px; color: var(--ink-mute); margin-top: 2px; letter-spacing:.04em;}
+.alarm-row__msg { color: var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.alarm-row__dur { color: var(--ink-mute); text-align: right; }
+
+.scene3__panel {
+  display: flex; flex-direction: column; gap: var(--s-5);
+}
+
+/* 故事性大字卡片 */
+.story-card {
+  border: var(--border-strong);
+  background: var(--ink);
+  color: var(--paper);
+  padding: var(--s-6) var(--s-5);
+  position: relative;
+  overflow: hidden;
+}
+
+.story-card::before {
+  content: '';
+  position: absolute;
+  top: 0; right: 0; width: 200px; height: 200px;
+  background: var(--signal-green);
+  opacity: .12;
+  transform: translate(40%, -40%) rotate(45deg);
+}
+
+.story-card__eyebrow {
+  font: italic 400 14px/1 var(--font-serif-en);
+  color: var(--paper-2);
+  margin-bottom: var(--s-3);
+}
+.story-card__title {
+  font: 900 36px/1.1 var(--font-display);
+  margin-bottom: var(--s-5);
+}
+.story-card__big {
+  font: 500 var(--t-hero)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--signal-green);
+  letter-spacing: -0.02em;
+}
+.story-card__small {
+  font: 400 var(--t-cap)/1.5 var(--font-mono);
+  color: var(--paper-2);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  margin-top: var(--s-3);
+}
+
+.cta-card {
+  border: var(--border-strong);
+  background: var(--paper);
+  padding: var(--s-5);
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--s-4);
+  transition: transform .2s;
+  text-decoration: none;
+  color: inherit;
+}
+.cta-card:hover { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--ink); }
+
+.cta-card__title {
+  font: 700 var(--t-h2)/1.1 var(--font-display);
+  color: var(--ink);
+}
+.cta-card__desc {
+  font: 400 var(--t-cap)/1.4 var(--font-mono);
+  color: var(--ink-3);
+  margin-top: 4px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.cta-card__arrow {
+  width: 48px; height: 48px;
+  background: var(--signal-green);
+  color: var(--paper);
+  display: flex; align-items: center; justify-content: center;
+  font: 700 24px/1 var(--font-mono);
+}
+
+/* ============================================================
+   底部跑马灯：80px
+   ============================================================ */
+.ticker {
+  background: var(--ink);
+  color: var(--paper);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  border-top: var(--border-strong);
+  position: relative; z-index: 10;
+}
+
+.ticker__brand {
+  display: flex; align-items: center; gap: var(--s-3);
+  padding: var(--s-4) var(--s-5);
+  border-right: 1px solid var(--ink-3);
+  background: var(--signal-red);
+  color: var(--paper);
+  font: 700 var(--t-h3)/1 var(--font-display);
+  letter-spacing: .08em;
+}
+
+.ticker__rail {
+  overflow: hidden; position: relative;
+  display: flex; align-items: center;
+}
+
+.ticker__track {
+  display: flex; gap: var(--s-7);
+  white-space: nowrap;
+  animation: ticker 80s linear infinite;
+  font: 400 var(--t-h3)/1 var(--font-mono);
+}
+
+@keyframes ticker {
+  0%   { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+.ticker__item {
+  display: inline-flex; align-items: center; gap: var(--s-3);
+  padding: var(--s-4) 0;
+}
+.ticker__item .badge { font-size: 10px; }
+
+.ticker__refresh {
+  padding: var(--s-4) var(--s-5);
+  border-left: 1px solid var(--ink-3);
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
+  font: 500 var(--t-cap)/1.3 var(--font-mono);
+  color: var(--paper-2);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  min-width: 200px;
+}
+.ticker__refresh strong {
+  font-weight: 700;
+  color: var(--paper);
+  font-size: 14px;
+  margin-top: 2px;
+}
+
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     报头：80px
+     ============================================================ -->
+<header class="masthead">
+  <div class="masthead__brand">
+    <div class="masthead__logo">
+      <!-- 国家电网 logo 抽象：闪电+电网格 -->
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+        <rect x="3" y="3" width="30" height="30" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M14 5 L20 18 L13 18 L22 31" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linejoin="miter"/>
+        <circle cx="8" cy="8" r="1.5" fill="currentColor"/>
+        <circle cx="28" cy="8" r="1.5" fill="currentColor"/>
+        <circle cx="8" cy="28" r="1.5" fill="currentColor"/>
+        <circle cx="28" cy="28" r="1.5" fill="currentColor"/>
+      </svg>
+    </div>
+    <div>
+      <div class="masthead__title">国家电网</div>
+      <div class="masthead__subtitle">STATE GRID · 1949</div>
+    </div>
+  </div>
+
+  <div class="masthead__center">
+    <div class="masthead__eyebrow">陕西电力 · 新一代交易平台 · 全链路监控调度中心</div>
+    <h1 class="masthead__h1"><em>Full-Link</em>全链路监控调度中心</h1>
+  </div>
+
+  <div class="masthead__right">
+    <div class="masthead__date" id="date">2026年6月12日 星期五</div>
+    <div class="masthead__clock" id="clock">16:08:23</div>
+    <div class="masthead__status">
+      <span><span class="dot dot--ok"></span> APM 2.0 在线</span>
+      <span><span class="dot dot--ok"></span> CCE 健康</span>
+      <span><span class="dot dot--err"></span> 1 告警</span>
+    </div>
+  </div>
+</header>
+
+<!-- ============================================================
+     状态横带
+     ============================================================ -->
+<div class="statusbar">
+  <div class="statusbar__page">
+    <span class="statusbar__page-num" id="page-num">01 / 03</span>
+    <div class="statusbar__page-dots" id="page-dots">
+      <span class="statusbar__page-dot active"></span>
+      <span class="statusbar__page-dot"></span>
+      <span class="statusbar__page-dot"></span>
+    </div>
+  </div>
+  <div class="statusbar__caption" id="page-caption">第一屏 · 全局拓扑健康总览</div>
+  <div class="statusbar__meta">REGION · <strong style="color:var(--ink)">sn-region-1</strong></div>
+  <div class="statusbar__meta">BUSINESS · <strong style="color:var(--ink)">Domestic_IT_innovation</strong></div>
+  <div class="statusbar__meta">MODE · <span class="badge badge--ok"><span class="dot dot--ok"></span> REAL</span></div>
+</div>
+
+<!-- ============================================================
+     主舞台
+     ============================================================ -->
+<main class="stage">
+
+  <!-- ─────────── 场景 ① 全局拓扑健康总览 ─────────── -->
+  <section class="scene scene1 active" data-scene="1">
+
+    <!-- 左侧 KPI 面板 -->
+    <aside class="kpi-panel">
+      <div class="kpi-panel__header">
+        <h2>核心指标 / Last 30m</h2>
+        <div class="upper">实时刷新 · 缓存 30s</div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-cell is-ok">
+          <div>
+            <div class="kpi-cell__label">应用 APPS</div>
+            <div class="kpi-cell__number tabular">104</div>
+          </div>
+          <div class="kpi-cell__delta down">2.3% 周同比</div>
+        </div>
+        <div class="kpi-cell is-ok">
+          <div>
+            <div class="kpi-cell__label">AGENT 实例</div>
+            <div class="kpi-cell__number tabular">126</div>
+          </div>
+          <div class="kpi-cell__delta down">0</div>
+        </div>
+        <div class="kpi-cell is-alert">
+          <div>
+            <div class="kpi-cell__label">异常 ERRORS · 24H</div>
+            <div class="kpi-cell__number tabular" style="color:var(--signal-red)">23</div>
+          </div>
+          <div class="kpi-cell__delta up">+5</div>
+        </div>
+        <div class="kpi-cell is-ok">
+          <div>
+            <div class="kpi-cell__label">QPS</div>
+            <div class="kpi-cell__number tabular">12.4<span class="kpi-cell__unit">万</span></div>
+          </div>
+          <div class="kpi-cell__delta down">8.1%</div>
+        </div>
+        <div class="kpi-cell is-warn">
+          <div>
+            <div class="kpi-cell__label">响应 P95</div>
+            <div class="kpi-cell__number tabular">383<span class="kpi-cell__unit">ms</span></div>
+          </div>
+          <div class="kpi-cell__delta up">12ms</div>
+        </div>
+        <div class="kpi-cell is-ok">
+          <div>
+            <div class="kpi-cell__label">TRACE 当日</div>
+            <div class="kpi-cell__number tabular">14.7<span class="kpi-cell__unit">万</span></div>
+          </div>
+          <div class="kpi-cell__delta down">1.5%</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 中央拓扑 -->
+    <section class="topology-panel">
+      <div class="topology-panel__header">
+        <h2>服务依赖拓扑 / Topology Force Graph</h2>
+        <div class="topology-panel__legend">
+          <span><span class="dot dot--ok"></span> 正常</span>
+          <span><span class="dot dot--warn"></span> 慢调用</span>
+          <span><span class="dot dot--err"></span> 告警</span>
+        </div>
+      </div>
+      <div class="topology-canvas">
+        <div id="topology-chart" style="position:absolute;inset:0;"></div>
+        <div class="topology-canvas__watermark">live · auto-layout · force-directed</div>
+      </div>
+    </section>
+
+    <!-- 右侧 Top 列表 -->
+    <aside class="side-panel">
+      <!-- Top 慢调用 -->
+      <div class="list-card">
+        <div class="list-card__header">
+          <h3>Top 慢调用</h3>
+          <span class="badge badge--warn">P95</span>
+        </div>
+        <div class="list-card__body" id="list-slow">
+          <!-- JS 渲染 -->
+        </div>
+      </div>
+
+      <!-- Top 错误率 -->
+      <div class="list-card">
+        <div class="list-card__header">
+          <h3>Top 错误率</h3>
+          <span class="badge badge--err">ERR%</span>
+        </div>
+        <div class="list-card__body" id="list-err">
+          <!-- JS 渲染 -->
+        </div>
+      </div>
+
+      <!-- 实时告警 -->
+      <div class="list-card list-card--alarm">
+        <div class="list-card__header">
+          <h3>实时告警</h3>
+          <span class="badge badge--err"><span class="dot dot--err"></span> LIVE</span>
+        </div>
+        <div class="list-card__body" id="list-alarm">
+          <!-- JS 渲染 -->
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ─────────── 场景 ② 交易链路动效 ─────────── -->
+  <section class="scene scene2" data-scene="2">
+    <div class="scene2__caption">
+      <div class="scene2__caption-eyebrow">回放当前 Top 3 入口实时 Trace ·</div>
+      <h2 class="scene2__caption-title">实时调用链路回放</h2>
+      <div class="scene2__caption-meta">
+        采样 · 近 1 分钟<br>
+        刷新 · 每 8 秒一轮
+      </div>
+    </div>
+
+    <div class="tracks" id="tracks">
+      <!-- JS 渲染三条 -->
+    </div>
+  </section>
+
+  <!-- ─────────── 场景 ③ 故障复盘 ─────────── -->
+  <section class="scene scene3" data-scene="3">
+
+    <div class="alarm-table">
+      <div class="alarm-table__header">
+        <h2>当前活跃告警 / Active Alarms</h2>
+        <span class="badge" style="color:var(--paper); border-color:var(--paper);"><span class="dot dot--err"></span> 共 4 条</span>
+      </div>
+      <div class="alarm-table__body" id="alarm-table">
+        <!-- JS 渲染 -->
+      </div>
+    </div>
+
+    <div class="scene3__panel">
+      <div class="story-card">
+        <div class="story-card__eyebrow">— 当前系统健康度 —</div>
+        <div class="story-card__title">「故障可见、可定位」</div>
+        <div class="story-card__big">98.2<span style="font-size:36px; color:var(--paper-2)">%</span></div>
+        <div class="story-card__small">SLI · 系统可用率（24h 滚动）</div>
+      </div>
+
+      <a class="cta-card" href="dashboard.html">
+        <div>
+          <div class="cta-card__title">进入运维仪表盘</div>
+          <div class="cta-card__desc">逐层下钻 · 应用 → 组件 → SQL → Trace</div>
+        </div>
+        <div class="cta-card__arrow">→</div>
+      </a>
+    </div>
+  </section>
+
+</main>
+
+<!-- ============================================================
+     底部跑马灯
+     ============================================================ -->
+<footer class="ticker">
+  <div class="ticker__brand">⚡ 实时告警</div>
+  <div class="ticker__rail">
+    <div class="ticker__track" id="ticker-track">
+      <!-- JS 复制两遍以实现无缝滚动 -->
+    </div>
+  </div>
+  <div class="ticker__refresh">
+    <span>UPDATED</span>
+    <strong id="last-refresh">16:08:23</strong>
+  </div>
+</footer>
+
+<script type="module" src="js/overview.js"></script>
+
+</body>
+</html>
