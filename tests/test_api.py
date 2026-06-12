@@ -57,3 +57,12 @@ def test_trace_detail():
     r = _client().get("/api/trace/52166-1781074860003-1415")
     body = r.json()
     assert len(body["data"]["events"]) >= 5
+
+
+def test_plugin_list():
+    r = _client().get("/api/plugin/list")
+    body = r.json()
+    assert body["error"] is None
+    assert isinstance(body["data"], list)
+    names = [p["name"] for p in body["data"]]
+    assert "ftp" in names
