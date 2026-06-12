@@ -1,0 +1,12 @@
+{"app_list":[
+  {"app_id":1011,"app_name":"px-common-gateway","instance_count":3,"healthy":2,"offline":1},
+  {"app_id":1012,"app_name":"px-common-authcenter","instance_count":2,"healthy":2,"offline":0},
+  {"app_id":1013,"app_name":"px-accounting-in","instance_count":4,"healthy":4,"offline":0},
+  {"app_id":1014,"app_name":"px-basesystem-fileservice","instance_count":2,"healthy":1,"offline":1},
+  {"app_id":1015,"app_name":"px-common-message","instance_count":2,"healthy":2,"offline":0},
+  {"app_id":1016,"app_name":"px-common-mpush","instance_count":3,"healthy":0,"offline":3},
+  {"app_id":1017,"app_name":"sx-database2mq","instance_count":2,"healthy":1,"offline":1},
+  {"app_id":1018,"app_name":"px-common-workflow","instance_count":3,"healthy":3,"offline":0},
+  {"app_id":1019,"app_name":"px-common-collaborative","instance_count":2,"healthy":2,"offline":0},
+  {"app_id":1020,"app_name":"px-basesystem-alarm","instance_count":2,"healthy":2,"offline":0}
+]}

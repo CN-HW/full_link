@@ -1,0 +1,7 @@
+{"entry_calls":[
+  {"url":"POST /fileServices/upload","method":"POST","call_count":327,"avg_ms":980,"err_count":0,"slow_count":124},
+  {"url":"GET /applications","method":"GET","call_count":8,"avg_ms":256,"err_count":0,"slow_count":2},
+  {"url":"POST /serverInf/heartbeat","method":"POST","call_count":0,"avg_ms":142,"err_count":0,"slow_count":0},
+  {"url":"GET /workflows/instances","method":"GET","call_count":44878,"avg_ms":2941,"err_count":12,"slow_count":3411},
+  {"url":"POST /accounting/journal","method":"POST","call_count":8421,"avg_ms":1208,"err_count":3,"slow_count":421}
+]}

@@ -1,0 +1,7 @@
+{"traces":[
+  {"trace_id":"52166-1781074860003-1415","url":"POST /fileServices/upload","status":200,"latency_ms":980,"start_time":1781074860003,"slow":true},
+  {"trace_id":"52171-1781074823321-76645","url":"GET /applications","status":200,"latency_ms":8,"start_time":1781074823321,"slow":false},
+  {"trace_id":"52171-1781074823321-76646","url":"GET /instances/i-1/actuator/health","status":200,"latency_ms":110,"start_time":1781074823321,"slow":false},
+  {"trace_id":"53210-1781075040502-4292","url":"GET /workflows/instances","status":200,"latency_ms":2941,"start_time":1781075040502,"slow":true},
+  {"trace_id":"53201-1781074934211-4290","url":"POST /accounting/journal","status":500,"latency_ms":1208,"start_time":1781074934211,"slow":true}
+]}

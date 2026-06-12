@@ -1,0 +1,6 @@
+{"alarm_list":[
+  {"id":1,"level":"critical","strategy":"异常日志策略","source":"APM2","occur_time":"2026-06-09 15:26:37","component":"px-sn-common-mpush","env":"sn-dljyblue-innet","content":"(count > 100) · 异常日志次数 300","duration":"18h","status":"firing"},
+  {"id":2,"level":"warn","strategy":"JVM 内存策略","source":"APM2","occur_time":"2026-06-12 14:08:14","component":"px-common-mpush","env":"sn-dljyblue-innet","content":"JVM Old Gen 使用率 > 85%","duration":"2h 14m","status":"firing"},
+  {"id":3,"level":"warn","strategy":"MySQL 慢查询","source":"APM2","occur_time":"2026-06-12 15:21:33","component":"sx-database2mq","env":"sn-dljyblue-innet","content":"MySQL 慢查询数 > 50/min","duration":"47m","status":"firing"},
+  {"id":4,"level":"info","strategy":"Pod 重启策略","source":"CCE","occur_time":"2026-06-12 16:02:14","component":"px-basesystem-alarm","env":"sn-dljyblue-innet","content":"Pod 重启 (scheduler.reload)","duration":"6m","status":"recovered"}
+]}

@@ -1,0 +1,5 @@
+{"instances":[
+  {"id":1,"name":"px-common-gateway-7b9c8d-x1","status":"healthy","host":"10.0.0.11"},
+  {"id":2,"name":"px-common-gateway-7b9c8d-x2","status":"healthy","host":"10.0.0.12"},
+  {"id":3,"name":"px-common-mpush-5f4d3c-y1","status":"offline","host":"10.0.0.13"}
+]}

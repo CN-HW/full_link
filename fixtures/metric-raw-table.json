@@ -1,0 +1,5 @@
+{"rows":[
+  {"url":"POST /fileServices/upload","method":"POST","call_count":3931499,"avg_ms":383.55,"err_rate":0,"max_concurrent":24,"max_ms":5727,"apdex":0.92},
+  {"url":"GET /workflows/instances","method":"GET","call_count":44878,"avg_ms":2941.5,"err_rate":0,"max_concurrent":18,"max_ms":8421,"apdex":0.58},
+  {"url":"POST /push/notify","method":"POST","call_count":43251,"avg_ms":0.28,"err_rate":12.4,"max_concurrent":3,"max_ms":42,"apdex":0.99}
+]}

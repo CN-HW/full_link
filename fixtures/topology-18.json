@@ -1,0 +1,22 @@
+{"nodes":[
+  {"id":"px-common-gateway","name":"px-common-gateway","health":"ok","call_count":319520},
+  {"id":"px-common-authcenter","name":"px-common-authcenter","health":"ok","call_count":31266},
+  {"id":"px-accounting-in","name":"px-accounting-in","health":"warn","call_count":8421},
+  {"id":"px-basesystem-fileservice","name":"px-basesystem-fileservice","health":"warn","call_count":3931499},
+  {"id":"px-common-message","name":"px-common-message","health":"ok","call_count":44808},
+  {"id":"px-common-mpush","name":"px-common-mpush","health":"err","call_count":43251},
+  {"id":"sx-database2mq","name":"sx-database2mq","health":"err","call_count":16781},
+  {"id":"MySQL","name":"MySQL","health":"ok","call_count":0,"type":"infra"},
+  {"id":"Redis","name":"Redis","health":"ok","call_count":0,"type":"infra"},
+  {"id":"FTP","name":"FTP","health":"ok","call_count":0,"type":"infra"}
+],"edges":[
+  {"source":"px-common-gateway","target":"px-common-authcenter","weight":31266},
+  {"source":"px-common-gateway","target":"px-accounting-in","weight":8421},
+  {"source":"px-common-gateway","target":"px-basesystem-fileservice","weight":327},
+  {"source":"px-accounting-in","target":"MySQL","weight":8421},
+  {"source":"px-basesystem-fileservice","target":"FTP","weight":327},
+  {"source":"px-basesystem-fileservice","target":"MySQL","weight":327},
+  {"source":"px-common-message","target":"sx-database2mq","weight":44808},
+  {"source":"sx-database2mq","target":"MySQL","weight":44808},
+  {"source":"px-common-mpush","target":"Redis","weight":43251}
+]}

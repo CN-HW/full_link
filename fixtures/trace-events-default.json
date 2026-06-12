@@ -1,0 +1,9 @@
+{"trace_id":"52166-1781074860003-1415","total_ms":980,"events":[
+  {"span_id":"s1","parent":null,"service":"px-common-gateway","name":"POST /fileServices/upload","type":"HTTP","start":0,"duration":980},
+  {"span_id":"s2","parent":"s1","service":"px-common-authcenter","name":"validate","type":"HTTP","start":2,"duration":18},
+  {"span_id":"s3","parent":"s1","service":"px-basesystem-fileservice","name":"save","type":"HTTP","start":22,"duration":587},
+  {"span_id":"s4","parent":"s3","service":"MySQL","name":"INSERT INTO files (...)","type":"SQL","start":40,"duration":21},
+  {"span_id":"s5","parent":"s3","service":"FTP","name":"upload binary","type":"FTP","start":100,"duration":280},
+  {"span_id":"s6","parent":"s1","service":"px-common-message","name":"notify","type":"HTTP","start":620,"duration":62},
+  {"span_id":"s7","parent":"s6","service":"Redis","name":"LPUSH msg.queue","type":"CACHE","start":640,"duration":10}
+]}

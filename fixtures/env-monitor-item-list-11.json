@@ -1,0 +1,7 @@
+{"monitor_items":[
+  {"id":50,"name":"jvm","display":"JVM"},
+  {"id":51,"name":"mysql","display":"MySQL"},
+  {"id":52,"name":"redis","display":"Redis"},
+  {"id":53,"name":"httpClient","display":"HTTP Client"},
+  {"id":54,"name":"web","display":"Web 容器"}
+]}
