@@ -1,5 +1,6 @@
 """集中管理所有环境变量配置."""
 from functools import cached_property
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
