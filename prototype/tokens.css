@@ -1,0 +1,130 @@
+/* ============================================================
+   工业级 Editorial 电力监控台 设计 tokens
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;900&family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap');
+
+:root {
+  /* ── 油墨与纸张 ── */
+  --ink:           #0a0f1a;          /* 几近黑，正文/标题 */
+  --ink-2:         #2a2f3a;          /* 次级文本 */
+  --ink-3:         #5a5f6a;          /* 三级文本 */
+  --ink-mute:      #8a8f9a;          /* 标签/单位 */
+
+  --paper:         #fafaf7;          /* 米白底，报纸质感 */
+  --paper-2:       #f3f1e8;          /* 暖灰底 */
+  --paper-3:       #e8e5d6;          /* 分组卡片底 */
+  --paper-dark:    #1a1f2a;          /* 反色块（如顶部底部带） */
+
+  --rule:          #14181f;          /* 主分隔线（粗） */
+  --rule-2:        #c8c5b8;          /* 次分隔线（细） */
+  --rule-hair:     #ddd9c8;          /* 发丝线 */
+
+  /* ── 信号灯 ── */
+  --signal-green:    #00963f;        /* 国网绿 — 正常/通过 */
+  --signal-green-2:  #007830;        /* 深绿 */
+  --signal-green-bg: #d9efde;        /* 浅绿底纹 */
+  --signal-green-ink:#005a25;        /* 绿底上的字 */
+
+  --signal-red:      #c7000b;        /* 国网红 — 告警/异常 */
+  --signal-red-2:    #a00009;        /* 深红 */
+  --signal-red-bg:   #f6dadc;        /* 浅红底纹 */
+  --signal-red-ink:  #7a0007;        /* 红底上的字 */
+
+  --signal-amber:    #c97c00;        /* 警告琥珀 */
+  --signal-amber-bg: #f9ecd0;
+  --signal-amber-ink:#7a4a00;
+
+  --signal-steel:    #1e4a7e;        /* 工业蓝（中性信号） */
+  --signal-steel-bg: #dde5ef;
+
+  /* ── 字体族 ── */
+  --font-display: 'Noto Serif SC', 'EB Garamond', Georgia, serif;
+  --font-body:    'Noto Sans SC', -apple-system, sans-serif;
+  --font-mono:    'JetBrains Mono', 'Menlo', monospace;
+  --font-serif-en:'EB Garamond', 'Noto Serif SC', Georgia, serif;
+
+  /* ── 字号阶梯 ── */
+  --t-hero:    96px;     /* 大型 KPI 数字 */
+  --t-mega:    64px;
+  --t-display: 42px;     /* 板块大标题 */
+  --t-h1:      32px;
+  --t-h2:      22px;
+  --t-h3:      16px;
+  --t-body:    14px;
+  --t-cap:     12px;     /* caption */
+  --t-micro:   10px;     /* 标签 */
+
+  /* ── 间距 ── */
+  --s-1:  4px;
+  --s-2:  8px;
+  --s-3:  12px;
+  --s-4:  16px;
+  --s-5:  24px;
+  --s-6:  32px;
+  --s-7:  48px;
+  --s-8:  64px;
+  --s-9:  96px;
+
+  /* ── 阴影 / 边线（克制） ── */
+  --shadow-card:   0 1px 0 var(--rule-hair), 0 8px 24px -16px rgba(10,15,26,.08);
+  --shadow-press:  inset 0 -3px 0 var(--rule);
+  --border-strong: 2px solid var(--rule);
+  --border-thin:   1px solid var(--rule-hair);
+}
+
+/* ============================================================
+   全局重置
+   ============================================================ */
+*,*::before,*::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'tnum' 1; /* 表格数字等宽 */
+}
+
+/* ============================================================
+   工具类
+   ============================================================ */
+.mono   { font-family: var(--font-mono); font-feature-settings: 'tnum' 1, 'zero' 1; }
+.serif  { font-family: var(--font-display); }
+.serif-en { font-family: var(--font-serif-en); font-style: italic; }
+.upper  { text-transform: uppercase; letter-spacing: .12em; }
+.tabular{ font-variant-numeric: tabular-nums; }
+.dim    { color: var(--ink-mute); }
+.tnum   { font-variant-numeric: tabular-nums slashed-zero; }
+
+/* 状态徽章 */
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 8px;
+  font: 500 var(--t-micro)/1.4 var(--font-mono);
+  text-transform: uppercase; letter-spacing: .08em;
+  border: 1px solid currentColor;
+  border-radius: 0;
+}
+.badge--ok    { color: var(--signal-green-ink); background: var(--signal-green-bg); }
+.badge--err   { color: var(--signal-red-ink);   background: var(--signal-red-bg);   }
+.badge--warn  { color: var(--signal-amber-ink); background: var(--signal-amber-bg); }
+.badge--info  { color: var(--signal-steel);     background: var(--signal-steel-bg); }
+
+/* 信号灯圆点 */
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; vertical-align: middle; }
+.dot--ok   { background: var(--signal-green); box-shadow: 0 0 0 2px var(--signal-green-bg); }
+.dot--err  { background: var(--signal-red);   box-shadow: 0 0 0 2px var(--signal-red-bg); animation: pulse 1.8s infinite; }
+.dot--warn { background: var(--signal-amber); box-shadow: 0 0 0 2px var(--signal-amber-bg); }
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 2px var(--signal-red-bg), 0 0 0 0 rgba(199,0,11,.5); }
+  50%      { box-shadow: 0 0 0 2px var(--signal-red-bg), 0 0 0 8px rgba(199,0,11,0); }
+}
+
+/* 报头分隔线 */
+.rule        { height: 0; border-top: var(--border-strong); }
+.rule--hair  { height: 0; border-top: 1px solid var(--rule-hair); }
+.rule--double{ height: 6px; border-top: var(--border-strong); border-bottom: 1px solid var(--rule); }

@@ -11,3 +11,12 @@ dist/
 build/
 *.egg-info/
 fixtures/*-real.json
+
+# ── 不公开的内部参考资料（含真实 token / 内网 IP / PDF 等） ──
+全链路/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

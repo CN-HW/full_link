@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>运维仪表盘 · 国家电网 · 全链路监控</title>
+<link rel="stylesheet" href="tokens.css">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<style>
+/* ============================================================
+   dashboard.html — 运维仪表盘详情页
+   ============================================================ */
+
+body {
+  background:
+    linear-gradient(var(--rule-hair) 1px, transparent 1px) 0 0 / 56px 56px,
+    linear-gradient(90deg, var(--rule-hair) 1px, transparent 1px) 0 0 / 56px 56px,
+    var(--paper);
+  background-attachment: fixed;
+}
+
+/* ============================================================
+   报头（精简版本，与 overview 风格一致）
+   ============================================================ */
+.masthead {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: stretch;
+  background: var(--paper);
+  border-bottom: var(--border-strong);
+  position: sticky; top: 0; z-index: 50;
+}
+.masthead__brand {
+  display: flex; align-items: center; gap: var(--s-3);
+  padding: var(--s-3) var(--s-5);
+  background: var(--ink);
+  color: var(--paper);
+  border-right: var(--border-strong);
+}
+.masthead__logo {
+  width: 40px; height: 40px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--paper); color: var(--ink);
+  border: 2px double var(--paper);
+}
+.masthead__title { font: 900 22px/1 var(--font-display); letter-spacing: .04em; }
+.masthead__subtitle { font: 400 10px/1.4 var(--font-mono); color: var(--paper-2); margin-top: 2px; letter-spacing: .14em; }
+
+.masthead__center {
+  display: flex; align-items: center; gap: var(--s-5);
+  padding: 0 var(--s-5);
+  border-right: var(--border-thin);
+}
+.masthead__breadcrumb {
+  font: 400 var(--t-cap)/1 var(--font-mono);
+  text-transform: uppercase; letter-spacing: .12em;
+  color: var(--ink-3);
+}
+.masthead__breadcrumb a { color: var(--ink-3); text-decoration: none; }
+.masthead__breadcrumb a:hover { color: var(--signal-green); }
+.masthead__breadcrumb strong { color: var(--ink); font-weight: 600; }
+
+.masthead__page {
+  font: italic 600 var(--t-h2)/1 var(--font-serif-en);
+  color: var(--ink);
+}
+
+.masthead__right {
+  display: flex; align-items: center; gap: var(--s-5);
+  padding: var(--s-3) var(--s-5);
+}
+.timepicker {
+  display: flex; align-items: center; gap: 1px;
+  border: 1px solid var(--rule);
+}
+.timepicker__btn {
+  font: 500 var(--t-cap)/1 var(--font-mono);
+  padding: 8px 12px;
+  background: var(--paper);
+  border: none;
+  border-right: 1px solid var(--rule-hair);
+  cursor: pointer;
+  text-transform: uppercase; letter-spacing: .08em;
+  color: var(--ink-3);
+}
+.timepicker__btn:last-child { border-right: none; }
+.timepicker__btn:hover { background: var(--paper-2); }
+.timepicker__btn.active { background: var(--ink); color: var(--paper); }
+
+.mode-toggle {
+  font: 500 var(--t-cap)/1 var(--font-mono);
+  text-transform: uppercase; letter-spacing: .08em;
+  color: var(--ink-3);
+  display: flex; align-items: center; gap: 8px;
+}
+
+/* ============================================================
+   主布局：侧栏 240 + 主区
+   ============================================================ */
+.shell {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: calc(100vh - 64px);
+}
+
+/* —— 侧栏 —— */
+.sidenav {
+  background: var(--paper);
+  border-right: var(--border-strong);
+  display: flex; flex-direction: column;
+  padding-top: var(--s-5);
+  position: sticky; top: 64px; align-self: start;
+  height: calc(100vh - 64px);
+  overflow-y: auto;
+}
+
+.sidenav__section {
+  padding: var(--s-3) var(--s-5);
+  font: 700 var(--t-micro)/1 var(--font-mono);
+  text-transform: uppercase; letter-spacing: .15em;
+  color: var(--ink-mute);
+  border-top: 1px solid var(--rule-hair);
+  margin-top: var(--s-5);
+}
+.sidenav__section:first-child { border-top: none; margin-top: 0; }
+
+.sidenav__item {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-5);
+  cursor: pointer;
+  border-left: 3px solid transparent;
+  font: 500 14px/1 var(--font-body);
+  color: var(--ink-2);
+  transition: background .15s;
+}
+.sidenav__item:hover { background: var(--paper-2); }
+.sidenav__item.active {
+  background: var(--paper-3);
+  color: var(--ink);
+  font-weight: 700;
+  border-left-color: var(--signal-green);
+}
+
+.sidenav__icon { width: 18px; height: 18px; }
+.sidenav__icon svg { width: 100%; height: 100%; stroke: currentColor; fill: none; stroke-width: 1.5; }
+
+.sidenav__count {
+  font: 500 var(--t-cap)/1 var(--font-mono);
+  color: var(--ink-mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.sidenav__footer {
+  margin-top: auto;
+  padding: var(--s-5);
+  border-top: 1px solid var(--rule-hair);
+  font: 400 var(--t-cap)/1.6 var(--font-mono);
+  color: var(--ink-mute);
+}
+
+/* —— 主区 —— */
+.main {
+  padding: var(--s-6) var(--s-7);
+  background: transparent;
+}
+
+.page-header {
+  margin-bottom: var(--s-6);
+  padding-bottom: var(--s-4);
+  border-bottom: var(--border-strong);
+  display: flex; align-items: end; justify-content: space-between;
+}
+.page-header__title {
+  font: 900 var(--t-h1)/1 var(--font-display);
+}
+.page-header__eyebrow {
+  font: italic 400 14px/1 var(--font-serif-en);
+  color: var(--ink-3);
+  margin-bottom: 6px;
+  letter-spacing: .04em;
+}
+.page-header__actions { display: flex; gap: var(--s-3); }
+
+.btn {
+  font: 500 var(--t-cap)/1 var(--font-mono);
+  padding: 10px 18px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  cursor: pointer;
+  text-transform: uppercase; letter-spacing: .08em;
+  color: var(--ink);
+  transition: all .15s;
+}
+.btn:hover { background: var(--ink); color: var(--paper); }
+.btn--primary { background: var(--ink); color: var(--paper); }
+.btn--primary:hover { background: var(--signal-green); border-color: var(--signal-green); }
+
+/* ============================================================
+   通用：tab pane（外层切换）
+   ============================================================ */
+.tabpane { display: none; }
+.tabpane.active { display: block; }
+
+/* ============================================================
+   总览 tab：KPI 网格 + 趋势图
+   ============================================================ */
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0;
+  border: var(--border-strong);
+  background: var(--paper);
+  margin-bottom: var(--s-6);
+}
+.kpi-row__cell {
+  padding: var(--s-5);
+  border-right: 1px solid var(--rule-hair);
+  position: relative;
+}
+.kpi-row__cell:last-child { border-right: none; }
+.kpi-row__cell::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: transparent;
+}
+.kpi-row__cell.ok::after   { background: var(--signal-green); }
+.kpi-row__cell.warn::after { background: var(--signal-amber); }
+.kpi-row__cell.err::after  { background: var(--signal-red); }
+.kpi-row__label {
+  font: 500 var(--t-micro)/1 var(--font-mono);
+  text-transform: uppercase; letter-spacing: .12em;
+  color: var(--ink-3);
+  margin-bottom: var(--s-3);
+}
+.kpi-row__value {
+  font: 500 var(--t-h1)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.kpi-row__value small { font-size: 14px; color: var(--ink-mute); margin-left: 4px; }
+.kpi-row__sub {
+  margin-top: var(--s-2);
+  font: 400 var(--t-cap)/1.3 var(--font-mono);
+  color: var(--ink-3);
+}
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--s-5);
+  margin-bottom: var(--s-6);
+}
+.card {
+  background: var(--paper);
+  border: var(--border-strong);
+}
+.card__header {
+  padding: var(--s-4) var(--s-5);
+  border-bottom: var(--border-strong);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.card__title {
+  font: 700 var(--t-h2)/1 var(--font-display);
+  letter-spacing: .02em;
+}
+.card__title small {
+  font: italic 400 14px var(--font-serif-en);
+  color: var(--ink-3);
+  margin-left: 8px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.card__actions {
+  font: 500 var(--t-cap)/1 var(--font-mono);
+  color: var(--ink-3);
+  text-transform: uppercase; letter-spacing: .1em;
+}
+.card__body { padding: var(--s-5); }
+
+.chart-canvas { width: 100%; height: 280px; }
+
+/* ============================================================
+   应用列表 tab：表格
+   ============================================================ */
+.toolbar {
+  display: flex; gap: var(--s-3); align-items: center;
+  padding: var(--s-3) var(--s-5);
+  border: var(--border-strong);
+  border-bottom: none;
+  background: var(--paper);
+}
+.search-box {
+  flex: 1;
+  display: flex; align-items: center;
+  border: 1px solid var(--rule-hair);
+  padding: 8px 12px;
+  background: var(--paper-2);
+}
+.search-box svg { width: 14px; height: 14px; opacity: .5; margin-right: 8px; }
+.search-box input {
+  flex: 1; border: none; background: transparent; outline: none;
+  font: 400 var(--t-body) var(--font-mono);
+  color: var(--ink);
+}
+.filter-chip {
+  font: 500 var(--t-cap)/1 var(--font-mono);
+  padding: 6px 12px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  cursor: pointer;
+  text-transform: uppercase; letter-spacing: .08em;
+}
+.filter-chip.active { background: var(--ink); color: var(--paper); }
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--paper);
+  border: var(--border-strong);
+  border-top: none;
+}
+.data-table thead {
+  background: var(--ink);
+  color: var(--paper);
+}
+.data-table th {
+  padding: var(--s-3) var(--s-4);
+  font: 500 var(--t-cap)/1 var(--font-mono);
+  text-transform: uppercase; letter-spacing: .1em;
+  text-align: left;
+  border-right: 1px solid var(--ink-3);
+}
+.data-table th:last-child { border-right: none; }
+.data-table th.num { text-align: right; }
+.data-table td {
+  padding: var(--s-3) var(--s-4);
+  font: 400 13px/1.3 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--rule-hair);
+  border-right: 1px solid var(--rule-hair);
+  color: var(--ink-2);
+}
+.data-table td:last-child { border-right: none; }
+.data-table td.num { text-align: right; }
+.data-table tbody tr { cursor: pointer; transition: background .12s; }
+.data-table tbody tr:hover { background: var(--paper-3); }
+.data-table tbody tr.is-alert td:first-child { box-shadow: inset 3px 0 0 var(--signal-red); }
+.data-table tbody tr.is-warn td:first-child  { box-shadow: inset 3px 0 0 var(--signal-amber); }
+
+.svc-name { color: var(--ink); font-weight: 500; }
+.svc-name small { display: block; color: var(--ink-mute); font-size: 10px; margin-top: 2px; letter-spacing: .04em;}
+
+.agent-status {
+  display: inline-flex; gap: var(--s-3); font-size: var(--t-cap);
+}
+.agent-status > span { display: inline-flex; gap: 4px; align-items: center; }
+.agent-status .ok-num   { color: var(--signal-green); font-weight: 700; }
+.agent-status .off-num  { color: var(--signal-red); font-weight: 700; }
+.agent-status .stop-num { color: var(--ink-mute); }
+
+.sparkline { width: 100%; height: 24px; }
+
+/* ============================================================
+   调用链 tab
+   ============================================================ */
+.trace-shell {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 0;
+  border: var(--border-strong);
+  background: var(--paper);
+  min-height: 600px;
+}
+.trace-filter {
+  border-right: var(--border-strong);
+  padding: var(--s-5);
+}
+.trace-filter h4 {
+  font: 700 var(--t-h3)/1 var(--font-display);
+  margin-bottom: var(--s-4);
+  padding-bottom: var(--s-3);
+  border-bottom: 1px solid var(--rule-hair);
+}
+.field {
+  margin-bottom: var(--s-4);
+}
+.field__label {
+  font: 500 var(--t-micro)/1 var(--font-mono);
+  text-transform: uppercase; letter-spacing: .12em;
+  color: var(--ink-3);
+  margin-bottom: 4px;
+}
+.field__input, .field select {
+  width: 100%;
+  border: 1px solid var(--rule-hair);
+  background: var(--paper-2);
+  padding: 8px 10px;
+  font: 400 13px/1 var(--font-mono);
+  outline: none;
+  color: var(--ink);
+}
+.field__input:focus, .field select:focus { border-color: var(--ink); background: var(--paper); }
+
+.trace-list { padding: 0; }
+.trace-row {
+  display: grid;
+  grid-template-columns: 60px 1fr auto auto;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-5);
+  border-bottom: 1px solid var(--rule-hair);
+  font-family: var(--font-mono);
+  cursor: pointer;
+  transition: background .12s;
+}
+.trace-row:hover { background: var(--paper-3); }
+.trace-row__status {
+  font: 700 11px/1 var(--font-mono);
+  padding: 4px 6px;
+  text-align: center;
+  background: var(--signal-green-bg);
+  color: var(--signal-green-ink);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.trace-row__status.err { background: var(--signal-red-bg); color: var(--signal-red-ink); }
+.trace-row__url {
+  font: 500 13px/1.3 var(--font-mono);
+  color: var(--ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.trace-row__url small { display: block; font-size: 10px; color: var(--ink-mute); margin-top: 2px; letter-spacing:.04em;}
+.trace-row__lat {
+  font: 500 14px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.trace-row__lat.slow { color: var(--signal-red); font-weight: 700; }
+.trace-row__time {
+  font: 400 11px/1.3 var(--font-mono);
+  color: var(--ink-mute);
+  text-align: right;
+}
+
+/* ============================================================
+   Trace 详情弹层
+   ============================================================ */
+.modal-backdrop {
+  position: fixed; inset: 0;
+  background: rgba(10, 15, 26, 0.6);
+  display: none;
+  align-items: center; justify-content: center;
+  z-index: 100;
+}
+.modal-backdrop.show { display: flex; }
+.modal {
+  background: var(--paper);
+  border: var(--border-strong);
+  width: 1200px; max-width: 95vw;
+  max-height: 90vh; overflow: hidden;
+  display: grid; grid-template-rows: auto 1fr;
+}
+.modal__header {
+  padding: var(--s-4) var(--s-5);
+  border-bottom: var(--border-strong);
+  background: var(--ink);
+  color: var(--paper);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.modal__title { font: 700 var(--t-h2)/1 var(--font-display); }
+.modal__close {
+  background: transparent; border: 1px solid var(--paper); color: var(--paper);
+  width: 32px; height: 32px; cursor: pointer;
+  font: 700 18px/1 var(--font-mono);
+}
+.modal__body { padding: var(--s-5); overflow-y: auto; }
+
+.span-tree { font-family: var(--font-mono); }
+.span-tree__head {
+  display: grid;
+  grid-template-columns: 280px 80px 1fr 80px;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  font: 500 var(--t-cap)/1 var(--font-mono);
+  text-transform: uppercase; letter-spacing: .1em;
+  color: var(--ink-mute);
+  border-bottom: 1px solid var(--rule);
+}
+.span-tree__head .num { text-align: right; }
+
+.span-row {
+  display: grid;
+  grid-template-columns: 280px 80px 1fr 80px;
+  gap: var(--s-3);
+  padding: 8px 0;
+  align-items: center;
+  font-size: 13px;
+  border-bottom: 1px solid var(--rule-hair);
+}
+.span-row__name {
+  color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.span-row__name .indent { color: var(--ink-mute); }
+.span-row__type {
+  font: 600 10px/1 var(--font-mono);
+  padding: 3px 6px;
+  background: var(--signal-steel-bg); color: var(--signal-steel);
+  text-align: center;
+  text-transform: uppercase; letter-spacing: .08em;
+}
+.span-row__type.sql { background: var(--signal-amber-bg); color: var(--signal-amber-ink); }
+.span-row__type.http { background: var(--signal-green-bg); color: var(--signal-green-ink); }
+.span-row__type.cache { background: var(--paper-3); color: var(--ink-2); }
+.span-row__bar {
+  position: relative; height: 18px;
+  background: var(--paper-3);
+}
+.span-row__bar-fill {
+  position: absolute; top: 0; bottom: 0;
+  background: var(--signal-green);
+}
+.span-row__bar-fill.slow { background: var(--signal-red); }
+.span-row__lat {
+  font-variant-numeric: tabular-nums;
+  text-align: right; font-weight: 500;
+}
+.span-row__lat.slow { color: var(--signal-red); }
+
+/* ============================================================
+   自定义监控 tab：插件卡片网格
+   ============================================================ */
+.plugin-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s-5);
+}
+.plugin-card {
+  background: var(--paper);
+  border: var(--border-strong);
+  padding: var(--s-5);
+  position: relative;
+}
+.plugin-card__head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: var(--s-4);
+  padding-bottom: var(--s-3);
+  border-bottom: 1px solid var(--rule-hair);
+}
+.plugin-card__name {
+  font: 700 var(--t-h2)/1 var(--font-display);
+}
+.plugin-card__name small {
+  display: block; margin-top: 4px;
+  font: italic 400 12px var(--font-serif-en);
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.plugin-card__metric {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--s-2) var(--s-4);
+  margin-bottom: var(--s-4);
+}
+.plugin-card__metric > .label {
+  font: 500 var(--t-cap)/1 var(--font-mono);
+  color: var(--ink-3);
+  text-transform: uppercase; letter-spacing: .08em;
+}
+.plugin-card__metric > .value {
+  font: 500 var(--t-h3)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  text-align: right;
+}
+.plugin-card__source {
+  font: 400 var(--t-cap)/1.4 var(--font-mono);
+  color: var(--ink-mute);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--rule-hair);
+}
+.plugin-card__source code {
+  font-family: var(--font-mono);
+  background: var(--paper-3);
+  padding: 1px 6px;
+  font-size: 11px;
+}
+
+/* "添加自定义监控" 占位卡片 */
+.plugin-card--add {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center;
+  background: transparent;
+  border: 2px dashed var(--rule-2);
+  cursor: pointer;
+  color: var(--ink-3);
+  transition: all .2s;
+}
+.plugin-card--add:hover { border-color: var(--ink); color: var(--ink); }
+.plugin-card--add svg { width: 36px; height: 36px; margin-bottom: var(--s-3); stroke: currentColor; fill: none; }
+.plugin-card--add .label {
+  font: 700 var(--t-h3)/1 var(--font-display);
+}
+.plugin-card--add .desc {
+  font: 400 var(--t-cap)/1.5 var(--font-mono);
+  margin-top: var(--s-2);
+  color: inherit;
+}
+
+/* 占位提示（其他 Tab） */
+.placeholder {
+  border: 2px dashed var(--rule-2);
+  background: var(--paper);
+  padding: var(--s-9);
+  text-align: center;
+  color: var(--ink-mute);
+}
+.placeholder h3 {
+  font: 700 var(--t-h2)/1 var(--font-display);
+  color: var(--ink-3);
+  margin-bottom: var(--s-3);
+}
+.placeholder p {
+  font: 400 var(--t-cap)/1.6 var(--font-mono);
+  text-transform: uppercase; letter-spacing: .1em;
+}
+
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     报头
+     ============================================================ -->
+<header class="masthead">
+  <div class="masthead__brand">
+    <div class="masthead__logo">
+      <svg width="26" height="26" viewBox="0 0 36 36" fill="none">
+        <rect x="3" y="3" width="30" height="30" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M14 5 L20 18 L13 18 L22 31" stroke="currentColor" stroke-width="2.4" fill="none"/>
+        <circle cx="8" cy="8" r="1.5" fill="currentColor"/><circle cx="28" cy="8" r="1.5" fill="currentColor"/>
+        <circle cx="8" cy="28" r="1.5" fill="currentColor"/><circle cx="28" cy="28" r="1.5" fill="currentColor"/>
+      </svg>
+    </div>
+    <div>
+      <div class="masthead__title">国家电网</div>
+      <div class="masthead__subtitle">STATE GRID · OPS</div>
+    </div>
+  </div>
+
+  <div class="masthead__center">
+    <div class="masthead__breadcrumb">
+      <a href="overview.html">大屏</a> &nbsp;／&nbsp;
+      <a href="#">陕西电力</a> &nbsp;／&nbsp;
+      <a href="#">Domestic_IT_innovation</a> &nbsp;／&nbsp;
+      <strong>运维仪表盘</strong>
+    </div>
+    <div class="masthead__page" id="page-title">Overview · 总览</div>
+  </div>
+
+  <div class="masthead__right">
+    <div class="timepicker">
+      <button class="timepicker__btn">20m</button>
+      <button class="timepicker__btn">1h</button>
+      <button class="timepicker__btn active">3h</button>
+      <button class="timepicker__btn">1d</button>
+      <button class="timepicker__btn">7d</button>
+      <button class="timepicker__btn">30d</button>
+    </div>
+    <div class="mode-toggle">
+      <span class="dot dot--ok"></span> REAL MODE
+    </div>
+  </div>
+</header>
+
+<div class="shell">
+
+  <!-- ============================================================
+       侧栏
+       ============================================================ -->
+  <nav class="sidenav">
+    <div class="sidenav__section">应用监控 / APPLICATION</div>
+
+    <div class="sidenav__item active" data-tab="overview">
+      <div class="sidenav__icon">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
+      </div>
+      <span>总览</span>
+      <span class="sidenav__count"></span>
+    </div>
+
+    <div class="sidenav__item" data-tab="apps">
+      <div class="sidenav__icon">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+      </div>
+      <span>应用列表</span>
+      <span class="sidenav__count">104</span>
+    </div>
+
+    <div class="sidenav__item" data-tab="components">
+      <div class="sidenav__icon">
+        <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 12l9 4 9-4"/><path d="M3 17l9 4 9-4"/></svg>
+      </div>
+      <span>组件指标</span>
+      <span class="sidenav__count">579</span>
+    </div>
+
+    <div class="sidenav__item" data-tab="traces">
+      <div class="sidenav__icon">
+        <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h12"/></svg>
+      </div>
+      <span>调用链</span>
+      <span class="sidenav__count">147k</span>
+    </div>
+
+    <div class="sidenav__item" data-tab="topology">
+      <div class="sidenav__icon">
+        <svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7.5 7.5l3 9M16.5 7.5l-3 9M8 6h8"/></svg>
+      </div>
+      <span>拓扑</span>
+      <span class="sidenav__count"></span>
+    </div>
+
+    <div class="sidenav__section">告警 / ALARMS</div>
+
+    <div class="sidenav__item" data-tab="alarms">
+      <div class="sidenav__icon">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 22h20L12 2z"/><line x1="12" y1="9" x2="12" y2="14"/><line x1="12" y1="17" x2="12" y2="18"/></svg>
+      </div>
+      <span>告警列表</span>
+      <span class="sidenav__count" style="color:var(--signal-red); font-weight:700;">4</span>
+    </div>
+
+    <div class="sidenav__section">扩展 / PLUGINS</div>
+
+    <div class="sidenav__item" data-tab="plugins">
+      <div class="sidenav__icon">
+        <svg viewBox="0 0 24 24"><path d="M9 2v6L3 14h7v8l11-14h-8z" stroke-linejoin="miter"/></svg>
+      </div>
+      <span>自定义监控</span>
+      <span class="sidenav__count">3</span>
+    </div>
+
+    <div class="sidenav__footer">
+      <div>v0.1.0 · 2026-06-12</div>
+      <div style="margin-top:4px">APM · sn-region-1</div>
+    </div>
+  </nav>
+
+  <!-- ============================================================
+       主区
+       ============================================================ -->
+  <main class="main">
+
+    <!-- ─── Tab: 总览 ─── -->
+    <section class="tabpane active" data-pane="overview">
+      <div class="page-header">
+        <div>
+          <div class="page-header__eyebrow">Application performance overview · last 3 hours</div>
+          <h1 class="page-header__title">总览</h1>
+        </div>
+        <div class="page-header__actions">
+          <button class="btn">导出 PDF</button>
+          <button class="btn btn--primary">↻ 刷新</button>
+        </div>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi-row__cell ok">
+          <div class="kpi-row__label">应用 / APPS</div>
+          <div class="kpi-row__value">104</div>
+          <div class="kpi-row__sub">↓ 2.3% 周同比</div>
+        </div>
+        <div class="kpi-row__cell ok">
+          <div class="kpi-row__label">AGENT 实例</div>
+          <div class="kpi-row__value">126 <small>/126</small></div>
+          <div class="kpi-row__sub">100% 在线</div>
+        </div>
+        <div class="kpi-row__cell err">
+          <div class="kpi-row__label">异常 24H</div>
+          <div class="kpi-row__value" style="color:var(--signal-red)">23</div>
+          <div class="kpi-row__sub">↑ +5 (env: sn-dljyblue-innet)</div>
+        </div>
+        <div class="kpi-row__cell ok">
+          <div class="kpi-row__label">QPS</div>
+          <div class="kpi-row__value">12.4<small>万</small></div>
+          <div class="kpi-row__sub">↓ 8.1%</div>
+        </div>
+        <div class="kpi-row__cell warn">
+          <div class="kpi-row__label">P95 / 响应</div>
+          <div class="kpi-row__value">383<small>ms</small></div>
+          <div class="kpi-row__sub">↑ 12ms · over baseline</div>
+        </div>
+        <div class="kpi-row__cell ok">
+          <div class="kpi-row__label">SLI / 可用率</div>
+          <div class="kpi-row__value">99.97<small>%</small></div>
+          <div class="kpi-row__sub">↑ 0.03%</div>
+        </div>
+      </div>
+
+      <div class="chart-grid">
+        <div class="card">
+          <div class="card__header">
+            <div class="card__title">QPS &amp; 错误率趋势 <small>QPS &amp; Error Rate · 3h</small></div>
+            <div class="card__actions">缓存命中</div>
+          </div>
+          <div class="card__body">
+            <div id="chart-qps" class="chart-canvas"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card__header">
+            <div class="card__title">响应分布 <small>Latency P50/P95/P99</small></div>
+            <div class="card__actions">实时</div>
+          </div>
+          <div class="card__body">
+            <div id="chart-latency" class="chart-canvas"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__header">
+          <div class="card__title">JVM 内存使用率 · Top 8 <small>Old Gen Usage % by Component</small></div>
+          <div class="card__actions">3h</div>
+        </div>
+        <div class="card__body">
+          <div id="chart-jvm" class="chart-canvas" style="height:240px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── Tab: 应用列表 ─── -->
+    <section class="tabpane" data-pane="apps">
+      <div class="page-header">
+        <div>
+          <div class="page-header__eyebrow">All registered application services · sn-dljyblue-innet</div>
+          <h1 class="page-header__title">应用列表</h1>
+        </div>
+        <div class="page-header__actions">
+          <button class="btn">接入应用 +</button>
+          <button class="btn btn--primary">↻ 刷新</button>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button class="filter-chip active">全部 (104)</button>
+        <button class="filter-chip">异常 (4)</button>
+        <button class="filter-chip">慢调用 (8)</button>
+        <button class="filter-chip">px-common-* (32)</button>
+        <button class="filter-chip">px-basesystem-* (15)</button>
+        <button class="filter-chip">px-accounting-* (6)</button>
+        <div class="search-box" style="margin-left:auto; max-width:280px;">
+          <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+          <input type="text" placeholder="按组件名或环境搜索…">
+        </div>
+      </div>
+
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width:40px">#</th>
+            <th>组件 / 环境</th>
+            <th>Agent 状态</th>
+            <th class="num">URL 调用</th>
+            <th class="num">P95 (ms)</th>
+            <th class="num">错误率</th>
+            <th>趋势</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="apps-table"></tbody>
+      </table>
+    </section>
+
+    <!-- ─── Tab: 组件指标 ─── -->
+    <section class="tabpane" data-pane="components">
+      <div class="page-header">
+        <div>
+          <div class="page-header__eyebrow">Component metrics drill-down</div>
+          <h1 class="page-header__title">组件指标</h1>
+        </div>
+      </div>
+      <div class="placeholder">
+        <h3>组件指标下钻视图</h3>
+        <p>请从 [应用列表] Tab 点击具体组件进入此视图 · 包含接口调用 / 数据库 / 缓存 / 异常 / Web 容器 / 外部调用 6 个子 Tab</p>
+      </div>
+    </section>
+
+    <!-- ─── Tab: 调用链 ─── -->
+    <section class="tabpane" data-pane="traces">
+      <div class="page-header">
+        <div>
+          <div class="page-header__eyebrow">Trace search · 147,766 records · last 1 day</div>
+          <h1 class="page-header__title">调用链</h1>
+        </div>
+        <div class="page-header__actions">
+          <button class="btn">导出</button>
+          <button class="btn btn--primary">查找 Trace</button>
+        </div>
+      </div>
+
+      <div class="trace-shell">
+        <aside class="trace-filter">
+          <h4>查询条件</h4>
+          <div class="field">
+            <div class="field__label">应用</div>
+            <select><option>Domestic_IT_innovation (默认)</option></select>
+          </div>
+          <div class="field">
+            <div class="field__label">区域</div>
+            <select><option>国网陕西电力</option></select>
+          </div>
+          <div class="field">
+            <div class="field__label">URL</div>
+            <input class="field__input" type="text" placeholder="例：/fileServices/upload">
+          </div>
+          <div class="field">
+            <div class="field__label">响应时间</div>
+            <div style="display:flex; gap:8px; align-items:center; font:400 12px var(--font-mono); color:var(--ink-3)">
+              <input class="field__input" type="number" placeholder="≥ 0" style="width:80px;"> ms
+              <span>-</span>
+              <input class="field__input" type="number" placeholder="≤ ∞" style="width:80px;"> ms
+            </div>
+          </div>
+          <div class="field">
+            <div class="field__label">是否异常</div>
+            <select><option>全部</option><option>仅异常</option><option>仅成功</option></select>
+          </div>
+          <div class="field">
+            <div class="field__label">Trace ID</div>
+            <input class="field__input" type="text" placeholder="如 52166-1781074860003-1415">
+          </div>
+          <button class="btn btn--primary" style="width:100%; margin-top:24px;">↻ 查询</button>
+        </aside>
+
+        <div class="trace-list" id="trace-list"></div>
+      </div>
+    </section>
+
+    <!-- ─── Tab: 拓扑 ─── -->
+    <section class="tabpane" data-pane="topology">
+      <div class="page-header">
+        <div>
+          <div class="page-header__eyebrow">Environment topology · sn-dljyblue-innet</div>
+          <h1 class="page-header__title">拓扑</h1>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card__header">
+          <div class="card__title">环境内服务依赖 <small>force-directed</small></div>
+          <div class="card__actions">实时</div>
+        </div>
+        <div class="card__body" style="padding:0;">
+          <div id="topology-dash" style="width:100%; height:600px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── Tab: 告警 ─── -->
+    <section class="tabpane" data-pane="alarms">
+      <div class="page-header">
+        <div>
+          <div class="page-header__eyebrow">Active alarms · 4 critical/warn · 1 info</div>
+          <h1 class="page-header__title">告警列表</h1>
+        </div>
+        <div class="page-header__actions">
+          <button class="btn">订阅通知</button>
+          <button class="btn btn--primary">配置策略</button>
+        </div>
+      </div>
+
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width:80px">等级</th>
+            <th style="width:80px">来源</th>
+            <th>发生时间</th>
+            <th>策略</th>
+            <th>组件 / 环境</th>
+            <th>告警内容</th>
+            <th class="num">持续</th>
+            <th>状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="is-alert">
+            <td><span class="trace-row__status err">CRIT</span></td>
+            <td>APM2</td>
+            <td>2026-06-09 15:26:37</td>
+            <td>异常日志策略</td>
+            <td><span class="svc-name">px-sn-co...<small>sn-dljyblue-innet</small></span></td>
+            <td>(count &gt; 100) · 异常日志次数 300</td>
+            <td class="num" style="color:var(--signal-red); font-weight:700;">18h</td>
+            <td><span class="badge badge--err"><span class="dot dot--err"></span> 告警中</span></td>
+          </tr>
+          <tr class="is-warn">
+            <td><span class="trace-row__status" style="background:var(--signal-amber-bg); color:var(--signal-amber-ink)">WARN</span></td>
+            <td>APM2</td>
+            <td>2026-06-12 14:08:14</td>
+            <td>JVM 内存策略</td>
+            <td><span class="svc-name">px-common-mpush<small>sn-dljyblue-innet</small></span></td>
+            <td>JVM Old Gen 使用率 &gt; 85% 持续 5min</td>
+            <td class="num">2h 14m</td>
+            <td><span class="badge badge--warn">告警中</span></td>
+          </tr>
+          <tr class="is-warn">
+            <td><span class="trace-row__status" style="background:var(--signal-amber-bg); color:var(--signal-amber-ink)">WARN</span></td>
+            <td>APM2</td>
+            <td>2026-06-12 15:21:33</td>
+            <td>MySQL 慢查询</td>
+            <td><span class="svc-name">sx-database2mq<small>sn-dljyblue-innet</small></span></td>
+            <td>MySQL 慢查询数 &gt; 50/min</td>
+            <td class="num">47m</td>
+            <td><span class="badge badge--warn">告警中</span></td>
+          </tr>
+          <tr>
+            <td><span class="trace-row__status" style="background:var(--signal-steel-bg); color:var(--signal-steel)">INFO</span></td>
+            <td>CCE</td>
+            <td>2026-06-12 16:02:14</td>
+            <td>Pod 重启策略</td>
+            <td><span class="svc-name">px-basesystem-alarm<small>sn-dljyblue-innet</small></span></td>
+            <td>Pod 重启 (scheduler.reload)</td>
+            <td class="num">6m</td>
+            <td><span class="badge badge--info">已自愈</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ─── Tab: 自定义监控（插件） ─── -->
+    <section class="tabpane" data-pane="plugins">
+      <div class="page-header">
+        <div>
+          <div class="page-header__eyebrow">Custom probes · 3 active</div>
+          <h1 class="page-header__title">自定义监控</h1>
+        </div>
+        <div class="page-header__actions">
+          <button class="btn">查看插件目录</button>
+        </div>
+      </div>
+
+      <div class="plugin-grid">
+        <div class="plugin-card">
+          <div class="plugin-card__head">
+            <div>
+              <div class="plugin-card__name">FTP 主站<small>ftp.dljy.sn.local : 21</small></div>
+            </div>
+            <span class="badge badge--ok"><span class="dot dot--ok"></span> ONLINE</span>
+          </div>
+          <div class="plugin-card__metric">
+            <div class="label">连通性</div><div class="value" style="color:var(--signal-green)">PASS</div>
+            <div class="label">登录耗时</div><div class="value">142 <small style="color:var(--ink-mute)">ms</small></div>
+            <div class="label">上传 1MB</div><div class="value">387 <small style="color:var(--ink-mute)">ms</small></div>
+            <div class="label">下载 1MB</div><div class="value">216 <small style="color:var(--ink-mute)">ms</small></div>
+            <div class="label">空间用量</div><div class="value">62.4 <small style="color:var(--ink-mute)">%</small></div>
+          </div>
+          <div class="plugin-card__source">
+            <code>plugins/ftp_probe.py</code> · 每 30s 采集 · 上次成功 16:08:14
+          </div>
+        </div>
+
+        <div class="plugin-card">
+          <div class="plugin-card__head">
+            <div>
+              <div class="plugin-card__name">Nacos 配置中心<small>nacos.dljy.sn.local : 8848</small></div>
+            </div>
+            <span class="badge badge--ok"><span class="dot dot--ok"></span> ONLINE</span>
+          </div>
+          <div class="plugin-card__metric">
+            <div class="label">集群节点</div><div class="value">3 <small style="color:var(--signal-green)">/3 健康</small></div>
+            <div class="label">配置数</div><div class="value">487</div>
+            <div class="label">最近变更</div><div class="value">12 <small style="color:var(--ink-mute)">条/24h</small></div>
+            <div class="label">监听客户端</div><div class="value">126</div>
+          </div>
+          <div class="plugin-card__source">
+            <code>plugins/nacos_config_probe.py</code> · 每 60s 采集 · 上次成功 16:07:42
+          </div>
+        </div>
+
+        <div class="plugin-card">
+          <div class="plugin-card__head">
+            <div>
+              <div class="plugin-card__name">SSL 证书巡检<small>4 个域名</small></div>
+            </div>
+            <span class="badge badge--warn">2 即将到期</span>
+          </div>
+          <div class="plugin-card__metric">
+            <div class="label">api.dljy.sn</div><div class="value" style="color:var(--signal-amber)">38d</div>
+            <div class="label">portal.dljy.sn</div><div class="value" style="color:var(--signal-amber)">52d</div>
+            <div class="label">trade.dljy.sn</div><div class="value" style="color:var(--signal-green)">312d</div>
+            <div class="label">files.dljy.sn</div><div class="value" style="color:var(--signal-green)">298d</div>
+          </div>
+          <div class="plugin-card__source">
+            <code>plugins/ssl_cert_probe.py</code> · 每 6h 采集 · 上次成功 14:00:00
+          </div>
+        </div>
+
+        <div class="plugin-card plugin-card--add">
+          <svg viewBox="0 0 24 24" stroke-width="1.5"><path d="M12 5v14M5 12h14"/></svg>
+          <div class="label">添加自定义探针</div>
+          <div class="desc">放置 plugins/<br/>your_probe.py</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ============================================================
+     Trace 详情弹层
+     ============================================================ -->
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <div class="modal__header">
+      <div class="modal__title">Trace · 52166-1781074860003-1415</div>
+      <button class="modal__close" onclick="document.getElementById('modal').classList.remove('show')">×</button>
+    </div>
+    <div class="modal__body">
+      <div style="display:flex; gap:24px; margin-bottom: 24px; font: 500 13px var(--font-mono);">
+        <div><span class="dim">METHOD</span> <strong>POST</strong></div>
+        <div><span class="dim">URL</span> <strong>/fileServices/upload</strong></div>
+        <div><span class="dim">STATUS</span> <strong style="color:var(--signal-green)">200</strong></div>
+        <div><span class="dim">TOTAL</span> <strong>980ms</strong></div>
+        <div><span class="dim">SPANS</span> <strong>14</strong></div>
+        <div><span class="dim">TIME</span> 2026-06-10 15:00:34.121</div>
+      </div>
+
+      <div class="span-tree">
+        <div class="span-tree__head">
+          <div>SPAN</div><div>TYPE</div><div>TIMELINE · 0 → 980ms</div><div class="num">DUR</div>
+        </div>
+        <div class="span-row">
+          <div class="span-row__name">px-common-gateway · POST /fileServices/upload</div>
+          <div class="span-row__type http">HTTP</div>
+          <div class="span-row__bar"><div class="span-row__bar-fill" style="left:0%; width:100%"></div></div>
+          <div class="span-row__lat">980ms</div>
+        </div>
+        <div class="span-row">
+          <div class="span-row__name"><span class="indent">└─</span> px-common-authcenter · validate</div>
+          <div class="span-row__type http">HTTP</div>
+          <div class="span-row__bar"><div class="span-row__bar-fill" style="left:1%; width:1.8%"></div></div>
+          <div class="span-row__lat">18ms</div>
+        </div>
+        <div class="span-row">
+          <div class="span-row__name"><span class="indent">└─</span> px-basesystem-fileservice · save</div>
+          <div class="span-row__type slow http">HTTP</div>
+          <div class="span-row__bar"><div class="span-row__bar-fill slow" style="left:3%; width:59.9%"></div></div>
+          <div class="span-row__lat slow">587ms</div>
+        </div>
+        <div class="span-row">
+          <div class="span-row__name"><span class="indent">　└─</span> MySQL · INSERT INTO files (...)</div>
+          <div class="span-row__type sql">SQL</div>
+          <div class="span-row__bar"><div class="span-row__bar-fill" style="left:5%; width:2.1%"></div></div>
+          <div class="span-row__lat">21ms</div>
+        </div>
+        <div class="span-row">
+          <div class="span-row__name"><span class="indent">　└─</span> FTP · upload binary</div>
+          <div class="span-row__type" style="background:var(--paper-3); color:var(--ink-2)">FTP</div>
+          <div class="span-row__bar"><div class="span-row__bar-fill" style="left:10%; width:28.6%"></div></div>
+          <div class="span-row__lat">280ms</div>
+        </div>
+        <div class="span-row">
+          <div class="span-row__name"><span class="indent">└─</span> px-common-message · notify</div>
+          <div class="span-row__type http">HTTP</div>
+          <div class="span-row__bar"><div class="span-row__bar-fill" style="left:64%; width:6.3%"></div></div>
+          <div class="span-row__lat">62ms</div>
+        </div>
+        <div class="span-row">
+          <div class="span-row__name"><span class="indent">　└─</span> Redis · LPUSH msg.queue</div>
+          <div class="span-row__type cache">CACHE</div>
+          <div class="span-row__bar"><div class="span-row__bar-fill" style="left:66%; width:1.0%"></div></div>
+          <div class="span-row__lat">10ms</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   侧栏切换
+   ============================================================ */
+const TAB_TITLES = {
+  overview:   'Overview · 总览',
+  apps:       'Applications · 应用列表',
+  components: 'Components · 组件指标',
+  traces:     'Traces · 调用链',
+  topology:   'Topology · 拓扑',
+  alarms:     'Alarms · 告警列表',
+  plugins:    'Plugins · 自定义监控',
+};
+document.querySelectorAll('.sidenav__item').forEach(el => {
+  el.addEventListener('click', () => {
+    const tab = el.dataset.tab;
+    document.querySelectorAll('.sidenav__item').forEach(x => x.classList.remove('active'));
+    el.classList.add('active');
+    document.querySelectorAll('.tabpane').forEach(p => p.classList.remove('active'));
+    document.querySelector(`[data-pane="${tab}"]`).classList.add('active');
+    document.getElementById('page-title').textContent = TAB_TITLES[tab];
+    // resize charts in newly visible tab
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 100);
+  });
+});
+
+/* ============================================================
+   总览：3 个 ECharts
+   ============================================================ */
+function fakeSeries(n, base, jitter) {
+  const arr = [];
+  for (let i=0; i<n; i++) arr.push(Math.round(base + (Math.random()-.5)*jitter));
+  return arr;
+}
+
+const labels = Array.from({length: 36}, (_, i) => `${String(13+Math.floor(i/12)).padStart(2,'0')}:${String((i%12)*5).padStart(2,'0')}`);
+
+const chartQps = echarts.init(document.getElementById('chart-qps'));
+chartQps.setOption({
+  grid: { left: 50, right: 50, top: 30, bottom: 30 },
+  legend: {
+    data: ['QPS', '错误率'],
+    textStyle: { fontFamily: 'JetBrains Mono', fontSize: 11, color: '#5a5f6a' },
+    top: 0, right: 0,
+  },
+  xAxis: { type: 'category', data: labels, axisLine:{lineStyle:{color:'#c8c5b8'}}, axisLabel:{color:'#5a5f6a', fontFamily:'JetBrains Mono', fontSize:10}},
+  yAxis: [
+    { type: 'value', name: 'QPS', nameTextStyle:{fontFamily:'JetBrains Mono', fontSize:10, color:'#8a8f9a'}, axisLine:{show:false}, splitLine:{lineStyle:{color:'#e8e5d6', type:'dashed'}}, axisLabel:{color:'#5a5f6a', fontFamily:'JetBrains Mono', fontSize:10}},
+    { type: 'value', name: 'ERR%', nameTextStyle:{fontFamily:'JetBrains Mono', fontSize:10, color:'#8a8f9a'}, axisLine:{show:false}, splitLine:{show:false}, axisLabel:{color:'#5a5f6a', fontFamily:'JetBrains Mono', fontSize:10, formatter:'{value}%'}},
+  ],
+  series: [
+    { name: 'QPS', type: 'bar', data: fakeSeries(36, 1200, 800), itemStyle:{color:'#1e4a7e', opacity:.7}, barWidth:'60%' },
+    { name: '错误率', type: 'line', yAxisIndex:1, data: fakeSeries(36, 0.3, 0.5).map(v=>Math.max(0,v)), smooth:true, itemStyle:{color:'#c7000b'}, lineStyle:{width:2}, symbol:'circle', symbolSize:5 },
+  ],
+});
+
+const chartLat = echarts.init(document.getElementById('chart-latency'));
+chartLat.setOption({
+  grid: { left: 50, right: 20, top: 30, bottom: 30 },
+  legend: { data: ['P50','P95','P99'], textStyle:{fontFamily:'JetBrains Mono', fontSize:11, color:'#5a5f6a'}, top:0 },
+  xAxis: { type:'category', data: labels, axisLine:{lineStyle:{color:'#c8c5b8'}}, axisLabel:{color:'#5a5f6a', fontFamily:'JetBrains Mono', fontSize:10}},
+  yAxis: { type:'value', axisLine:{show:false}, splitLine:{lineStyle:{color:'#e8e5d6', type:'dashed'}}, axisLabel:{color:'#5a5f6a', fontFamily:'JetBrains Mono', fontSize:10, formatter:'{value}ms'}},
+  series: [
+    { name:'P50', type:'line', data: fakeSeries(36, 80, 30), smooth:true, lineStyle:{color:'#00963f', width:1.5}, symbol:'none', itemStyle:{color:'#00963f'}},
+    { name:'P95', type:'line', data: fakeSeries(36, 380, 100), smooth:true, lineStyle:{color:'#c97c00', width:1.5}, symbol:'none', itemStyle:{color:'#c97c00'}},
+    { name:'P99', type:'line', data: fakeSeries(36, 760, 200), smooth:true, lineStyle:{color:'#c7000b', width:1.5}, symbol:'none', itemStyle:{color:'#c7000b'}},
+  ],
+});
+
+const chartJvm = echarts.init(document.getElementById('chart-jvm'));
+const jvmSvcs = ['px-common-mpush','px-common-workflow','px-accounting-in','sx-database2mq','px-basesystem-fileserv','px-common-message','px-common-gateway','px-common-authcenter'];
+chartJvm.setOption({
+  grid: { left: 180, right: 60, top: 10, bottom: 20 },
+  xAxis: { type:'value', max:100, splitLine:{lineStyle:{color:'#e8e5d6'}}, axisLabel:{color:'#5a5f6a', fontFamily:'JetBrains Mono', fontSize:10, formatter:'{value}%'}},
+  yAxis: { type:'category', data: jvmSvcs, axisLine:{show:false}, axisTick:{show:false}, axisLabel:{color:'#0a0f1a', fontFamily:'JetBrains Mono', fontSize:11, fontWeight:500}},
+  series: [{
+    type:'bar',
+    data: [89, 76, 64, 58, 52, 41, 35, 28],
+    itemStyle: {
+      color: function(params) {
+        const v = params.value;
+        if (v > 80) return '#c7000b';
+        if (v > 60) return '#c97c00';
+        return '#00963f';
+      },
+    },
+    label: { show: true, position: 'right', fontFamily: 'JetBrains Mono', fontSize: 11, color: '#0a0f1a', formatter: '{c}%' },
+    barWidth: 16,
+  }],
+});
+
+/* ============================================================
+   应用列表渲染
+   ============================================================ */
+const APPS_DATA = [
+  { name: 'px-basesystem-fileserv', call: 3931499, p95: 5727.59, err: 0,    spark: [3,4,5,6,4,5,6,7,8,9,8,7,9,8,9,10], alert: 'warn' },
+  { name: 'px-common-mpush',        call: 43251,   p95: 0.28,    err: 12.4, spark: [2,3,4,5,4,3,5,6,7,8,6,7,8,9,10,9],  alert: 'err' },
+  { name: 'px-common-gateway',      call: 319520,  p95: 211.91,  err: 0,    spark: [5,5,6,5,7,6,5,6,7,6,5,6,7,5,6,5],   alert: null },
+  { name: 'px-common-workflow',     call: 44878,   p95: 2941.50, err: 0,    spark: [3,3,4,5,3,4,5,3,4,5,4,5,6,7,5,4],   alert: 'warn' },
+  { name: 'px-common-message',      call: 44808,   p95: 6.92,    err: 1.7,  spark: [4,5,4,5,4,5,6,5,4,5,4,5,4,5,4,5],   alert: null },
+  { name: 'px-common-authcenter',   call: 31266,   p95: 10.20,   err: 0,    spark: [5,4,5,4,5,4,5,4,5,4,5,4,5,4,5,4],   alert: null },
+  { name: 'sx-database2mq',         call: 16781,   p95: 45.63,   err: 3.2,  spark: [2,3,4,3,4,5,4,5,6,5,6,5,6,7,6,5],   alert: 'warn' },
+  { name: 'px-service-imemberreg',  call: 8189,    p95: 128.71,  err: 0,    spark: [4,4,5,4,5,4,5,4,5,4,5,4,5,4,5,4],   alert: null },
+  { name: 'px-common-habit',        call: 7933,    p95: 50.44,   err: 0.9,  spark: [3,3,4,3,4,3,4,3,4,3,4,3,4,3,4,3],   alert: null },
+  { name: 'px-basesystem-alarm',    call: 6541,    p95: 22.10,   err: 4.8,  spark: [2,3,4,5,4,5,6,5,4,3,4,5,6,5,4,3],   alert: 'err' },
+  { name: 'px-common-defense',      call: 4521,    p95: 14.00,   err: 0,    spark: [3,3,3,4,3,4,3,4,3,4,3,4,3,4,3,4],   alert: null },
+  { name: 'sn-visual-monitor',      call: 12873,   p95: 88.40,   err: 0,    spark: [5,4,5,4,5,4,5,4,5,4,5,4,5,4,5,4],   alert: null },
+];
+
+function renderSparkline(values, alertCls) {
+  const w = 80, h = 20, max = Math.max(...values), min = Math.min(...values);
+  const step = w / (values.length - 1);
+  const points = values.map((v, i) => {
+    const y = h - ((v - min) / (max - min || 1)) * h;
+    return `${i*step},${y.toFixed(1)}`;
+  }).join(' ');
+  const color = alertCls === 'err' ? '#c7000b' : alertCls === 'warn' ? '#c97c00' : '#00963f';
+  return `<svg class="sparkline" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <polyline points="${points}" fill="none" stroke="${color}" stroke-width="1.5"/>
+  </svg>`;
+}
+
+document.getElementById('apps-table').innerHTML = APPS_DATA.map((app, i) => `
+  <tr class="${app.alert === 'err' ? 'is-alert' : app.alert === 'warn' ? 'is-warn' : ''}">
+    <td style="color:var(--ink-mute)">${String(i+1).padStart(2,'0')}</td>
+    <td><span class="svc-name">${app.name}<small>sn-dljyblue-innet</small></span></td>
+    <td>
+      <span class="agent-status">
+        <span><span class="ok-num">1</span> 正常</span>
+        <span><span class="${app.alert === 'err' ? 'off-num' : 'stop-num'}">${app.alert ? '3' : '0'}</span> 离线</span>
+        <span><span class="stop-num">0</span> 停止</span>
+      </span>
+    </td>
+    <td class="num">${app.call.toLocaleString()}</td>
+    <td class="num ${app.p95 > 1000 ? 'tnum' : ''}" style="${app.p95 > 1000 ? 'color:var(--signal-red); font-weight:700' : app.p95 > 100 ? 'color:var(--signal-amber)' : ''}">${app.p95.toFixed(2)}</td>
+    <td class="num" style="${app.err > 5 ? 'color:var(--signal-red); font-weight:700' : app.err > 0 ? 'color:var(--signal-amber)' : ''}">${app.err.toFixed(2)}%</td>
+    <td>${renderSparkline(app.spark, app.alert)}</td>
+    <td><a href="#" style="color:var(--signal-green); text-decoration:none; font-weight:500;">拓扑　设置　删除</a></td>
+  </tr>
+`).join('');
+
+/* ============================================================
+   调用链列表渲染（点击打开弹层）
+   ============================================================ */
+const TRACE_LIST = [
+  { method:'POST',   url:'/fileServices/upload',          time:'15:00:34', status:200, latency:980, trace:'52166-1781074860003-1415', slow:true },
+  { method:'GET',    url:'/applications',                 time:'15:00:23', status:200, latency:8,   trace:'52171-1781074823321-76645', slow:false },
+  { method:'GET',    url:'/services',                     time:'15:00:23', status:200, latency:258, trace:'52171-1781074823321-76645', slow:false },
+  { method:'GET',    url:'/instances/{instanceId}/actuator/**', time:'15:00:23', status:200, latency:110, trace:'52171-1781074823321-76646', slow:false },
+  { method:'POST',   url:'/serverInf/heartbeat',          time:'15:01:00', status:200, latency:0,   trace:'52166-1781074860003-1415', slow:false },
+  { method:'POST',   url:'/fileServices/delete',          time:'15:00:34', status:200, latency:131, trace:'52147-1781074834471-4289', slow:false },
+  { method:'GET',    url:'/fileServices/download',        time:'15:00:34', status:200, latency:149, trace:'52147-1781074834397-4288', slow:false },
+  { method:'POST',   url:'/accounting/journal',           time:'15:02:11', status:500, latency:1208, trace:'53201-1781074934211-4290', slow:true },
+  { method:'POST',   url:'/push/notify',                  time:'15:03:42', status:500, latency:42,  trace:'53204-1781075022300-4291', slow:false },
+  { method:'GET',    url:'/workflows/instances',          time:'15:04:00', status:200, latency:2941, trace:'53210-1781075040502-4292', slow:true },
+];
+document.getElementById('trace-list').innerHTML = TRACE_LIST.map(t => `
+  <div class="trace-row" data-trace-id="${t.trace}">
+    <div class="trace-row__status ${t.status >= 500 ? 'err' : ''}">${t.status}</div>
+    <div class="trace-row__url">${t.method} ${t.url}<small>2026-06-10 ${t.time}</small></div>
+    <div class="trace-row__lat ${t.slow ? 'slow' : ''}">${t.latency}<small style="color:var(--ink-mute); display:block; font-size:9px; margin-top:2px; letter-spacing:.04em;">MS</small></div>
+    <div class="trace-row__time">Trace ID:<br>${t.trace.substring(0, 22)}…</div>
+  </div>
+`).join('');
+
+document.querySelectorAll('.trace-row').forEach(r => {
+  r.addEventListener('click', () => document.getElementById('modal').classList.add('show'));
+});
+document.getElementById('modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) e.currentTarget.classList.remove('show');
+});
+
+/* ============================================================
+   拓扑 Tab 的拓扑图
+   ============================================================ */
+const SERVICES = [
+  'px-common-gateway','px-common-authcenter','px-common-authority',
+  'px-accounting-in','px-accounting-out',
+  'px-basesystem-fileserv','px-basesystem-systemmonitor','px-basesystem-alarm',
+  'px-common-message','px-common-mpush','px-common-task','px-common-workflow',
+  'sx-database2mq','sn-visual-monitor',
+  'MySQL','Redis','FTP'
+];
+const topoDash = echarts.init(document.getElementById('topology-dash'));
+const dnodes = SERVICES.map((n, i) => {
+  const isAlarm = ['px-common-mpush'].includes(n);
+  const isWarn  = ['px-basesystem-fileserv','sx-database2mq'].includes(n);
+  const isInfra = ['MySQL','Redis','FTP'].includes(n);
+  const color = isAlarm ? '#c7000b' : (isWarn ? '#c97c00' : '#00963f');
+  return {
+    id: String(i), name: n,
+    symbolSize: 18 + Math.random()*28,
+    symbol: isInfra ? 'rect' : 'circle',
+    itemStyle: { color, borderColor: '#0a0f1a', borderWidth: 1.5 },
+    label: { show: true, position: isInfra ? 'right' : 'bottom', color: '#0a0f1a', fontFamily: 'JetBrains Mono', fontSize: 10, formatter: n.replace('px-', '') },
+  };
+});
+const dlinks = [];
+for (let i = 1; i < SERVICES.length; i++) {
+  if (i < 5 || Math.random() > 0.5) {
+    dlinks.push({ source: '0', target: String(i), lineStyle:{color:'#5a5f6a', opacity:.3, width:1, curveness:.15}});
+  }
+}
+['14','15','16'].forEach(infra => {
+  for (let j = 3; j < 12; j++) {
+    if (Math.random() > 0.6) dlinks.push({source:String(j), target:infra, lineStyle:{color:'#1e4a7e', opacity:.4, width:1, curveness:.1}});
+  }
+});
+topoDash.setOption({
+  animationDurationUpdate: 800,
+  series: [{
+    type:'graph', layout:'force',
+    data: dnodes, links: dlinks,
+    roam: true,
+    force: { repulsion: 280, edgeLength: [80, 130], gravity: .05, friction: .4 },
+    lineStyle: { color: 'source', curveness: .1 },
+    emphasis: { focus: 'adjacency', lineStyle: { width: 3 }},
+  }],
+});
+
+window.addEventListener('resize', () => {
+  chartQps.resize(); chartLat.resize(); chartJvm.resize(); topoDash.resize();
+});
+</script>
+</body>
+</html>
