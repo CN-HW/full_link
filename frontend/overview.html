@@ -16,6 +16,8 @@
 /* —— 背景：电网格栅意象 + 报纸暖色叠加 —— */
 body {
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
   background:
     /* 极淡的电网格栅 */
     linear-gradient(var(--rule-hair) 1px, transparent 1px) 0 0 / 48px 48px,
@@ -26,6 +28,9 @@ body {
   background-attachment: fixed;
   overflow-x: hidden;
 }
+
+/* —— header / statusbar / ticker 不收缩 —— */
+.masthead, .statusbar, .ticker { flex-shrink: 0; }
 
 /* ============================================================
    报头：80px
@@ -172,8 +177,10 @@ body {
    ============================================================ */
 .stage {
   position: relative;
-  min-height: calc(100vh - 80px - 40px - 80px);
+  flex: 1;
+  min-height: 0;            /* flex 子项必加，否则不会收缩 */
   padding: var(--s-6) var(--s-7);
+  overflow: auto;           /* 内容超出时自身滚动，不撑爆 body */
 }
 
 .scene {
