@@ -3,7 +3,7 @@ import asyncio
 import os
 import socket
 import ssl
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from app.plugins.base import Probe
@@ -27,10 +27,10 @@ class SslProbe(Probe):
             return -1
         not_after_raw = cert.get("notAfter")
         if not_after_raw:
-            expire = datetime.strptime(str(not_after_raw), "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc)
+            expire = datetime.strptime(str(not_after_raw), "%b %d %H:%M:%S %Y %Z").replace(tzinfo=UTC)
         else:
             return -1
-        return (expire - datetime.now(timezone.utc)).days
+        return (expire - datetime.now(UTC)).days
 
     async def collect(self) -> dict[str, Any]:
         if not self.hosts:

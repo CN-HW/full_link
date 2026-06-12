@@ -1,5 +1,6 @@
 import pytest
-from app.plugins.base import Probe, PluginManager
+
+from app.plugins.base import PluginManager, Probe
 
 
 class FakeProbe(Probe):
