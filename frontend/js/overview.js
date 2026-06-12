@@ -226,6 +226,13 @@ function renderAlarmTable(alarms) {
 }
 
 function renderTicker(alarms) {
+  const ticker = document.getElementById('ticker');
+  // 无告警时直接隐藏整条跑马灯，让 stage 自动填满底部
+  if (!alarms || alarms.length === 0) {
+    if (ticker) ticker.style.display = 'none';
+    return;
+  }
+  if (ticker) ticker.style.display = '';
   const items = alarms.map(a => `
     <span class="ticker__item">
       <span class="badge badge--${a.level === 'critical' ? 'err' : a.level === 'warn' ? 'warn' : 'info'}">${a.level}</span>
